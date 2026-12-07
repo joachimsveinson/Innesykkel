@@ -625,7 +625,7 @@ body.analysis-open { overflow: hidden; }
 <div id="sumdlg" class="modal" hidden><div class="mbox">
  <h2>Økten er ferdig</h2>
  <div class="sumgrid" id="sumgrid"></div>
- <div id="exp"><label class="vg" title="Legg inn en syntetisk GPS-rute i FIT-filen og merk økten som Virtual"><input type="checkbox" id="vGps"> Virtuell GPS</label><label class="vg" title="Merk FIT-filen som opptatt på en Garmin Edge 840 (kan gi treningseffekt og belastning i Garmin Connect)"><input type="checkbox" id="vEdge"> Garmin Edge 840</label><select id="vRoute" title="Form på den virtuelle GPS-ruten"><option value="loop">Rute: slynge</option><option value="circle">Rute: sirkel</option></select><button class="big" id="bFit" title="FIT med kjernetemperatur">FIT</button><button class="big" id="bTcx">TCX</button><button class="big" id="bCsv" title="Streams-CSV for Intervals.icu">CSV</button></div>
+ <div id="exp"><label class="vg" title="Legg inn en syntetisk GPS-rute i FIT-filen og merk økten som Virtual"><input type="checkbox" id="vGps"> Virtuell GPS</label><label class="vg" title="Merk FIT-filen som opptatt på en Garmin Edge 840 (kan gi treningseffekt og belastning i Garmin Connect)"><input type="checkbox" id="vEdge"> Garmin Edge 840</label><select id="vRoute" title="Form på den virtuelle GPS-ruten"><option value="loop">Rute: slynge</option><option value="circle">Rute: sirkel</option><option value="profile">Rute: øktprofil</option></select><button class="big" id="bFit" title="FIT med kjernetemperatur">FIT</button><button class="big" id="bTcx">TCX</button><button class="big" id="bCsv" title="Streams-CSV for Intervals.icu">CSV</button></div>
  <div class="row"><button class="big" id="sumClose">Lukk</button></div>
 </div></div>
 <div id="keysdlg" class="modal" hidden><div class="mbox">
@@ -1657,6 +1657,47 @@ function routePos(d){
  const semi=v=>Math.round(v*2147483648/180);
  return[semi(VIRTUAL_LAT+y/111320),semi(VIRTUAL_LON+x/(111320*Math.cos(VIRTUAL_LAT*Math.PI/180)))]
 }
+
+function buildProfileRoute(r,times,targetLen){
+ const n=r?r.length:0,W=14000,H=4000,M=400,fin=Number.isFinite;
+ const semi=v=>Math.round(v*2147483648/180);let scale=1;
+ const geo=(x,y)=>[semi(VIRTUAL_LAT+(y-H/2)*scale/111320),semi(VIRTUAL_LON+(x-W/2)*scale/(111320*Math.cos(VIRTUAL_LAT*Math.PI/180)))];
+ if(!n)return()=>geo(0,0);
+ const step=i=>{const a=r[i]&&r[i].ts,b=i>0&&r[i-1]&&r[i-1].ts;return fin(a)&&fin(b)?Math.min(1.5,Math.max(0,(a-b)/1000)):1};
+ let t=new Array(n),prev=0;
+ for(let i=0;i<n;i++){let v=times&&fin(times[i])?times[i]:NaN;if(!fin(v))v=prev+(i?step(i):0);if(v<prev)v=prev;t[i]=v;prev=v}
+ if(n>1&&!(t[n-1]-t[0]>0)){t=[0];for(let i=1;i<n;i++)t.push(t[i-1]+step(i));if(!(t[n-1]>0))t=t.map((_,i)=>i)}
+ const t0=t[0];t=t.map(x=>x-t0);const end=t[n-1];
+ const tv=r.map(x=>fin(x.tgt)?Math.max(0,x.tgt):null),mv=r.map(x=>fin(x.w)?Math.max(0,x.w):null),hv=r.map(x=>fin(x.hr)&&x.hr>=30&&x.hr<=230?x.hr:null);
+ const cov=a=>a.filter(x=>x!=null).length/n,use=a=>cov(a)>=.2&&a.filter(x=>x>0).length>=Math.min(5,n);
+ let mode='flat',v=null;
+ if(use(tv)&&cov(tv)>=.9){mode='w';v=tv}else if(use(mv)){mode='w';v=mv}else if(use(tv)){mode='w';v=tv}else if(use(hv)){mode='hr';v=hv}
+ let ys;
+ if(!v)ys=new Array(M).fill(null);
+ else{
+  const win=(a,half,fn)=>{const o=new Array(n);let lo=0,hi=0;for(let i=0;i<n;i++){while(hi<n&&t[hi]<=t[i]+half)hi++;while(lo<n&&t[lo]<t[i]-half)lo++;const w=[];for(let j=lo;j<hi;j++)if(a[j]!=null)w.push(a[j]);o[i]=w.length?fn(w):null}return o};
+  const med=w=>{w.sort((x,y)=>x-y);return w[w.length>>1]},avg=w=>w.reduce((x,y)=>x+y,0)/w.length;
+  let medWindow=3,smoothWindow=5;
+  if(mode==='hr'){if(n>=30){const m15=win(v,15,med),m2=win(v,2,med),c15=win(v,15,w=>w.length);v=v.map((x,i)=>x!=null&&c15[i]>=5&&Math.abs(x-m15[i])>25&&Math.abs(x-m2[i])>25?null:x)}medWindow=5;smoothWindow=10}
+  const sm=win(win(v,medWindow,med),smoothWindow,avg),sums=new Array(M).fill(0),counts=new Array(M).fill(0);
+  for(let i=0;i<n;i++)if(sm[i]!=null){const k=end>0?Math.min(M-1,Math.floor(t[i]/end*M)):0;sums[k]+=sm[i];counts[k]++}
+  ys=sums.map((x,k)=>counts[k]?x/counts[k]:null);
+ }
+ const known=[];ys.forEach((x,k)=>{if(x!=null)known.push(k)});
+ let Y;
+ if(!known.length)Y=new Array(M).fill(H/2);
+ else{
+  const original=ys.slice();let j=0;
+  for(let k=0;k<M;k++){if(original[k]!=null)continue;while(j<known.length&&known[j]<k)j++;const b=j<known.length?known[j]:-1,a=j>0?known[j-1]:-1;ys[k]=a<0?original[b]:b<0?original[a]:original[a]+(original[b]-original[a])*(k-a)/(b-a)}
+  const sorted=ys.slice().sort((a,b)=>a-b),q=f=>sorted[Math.floor(f*(M-1))],low=mode==='hr'?q(.02):0,high=q(.98);
+  Y=high-low>(mode==='hr'?10:0)?ys.map(x=>Math.min(1,Math.max(0,(x-low)/(high-low)))*H*.9+H*.05):new Array(M).fill(H/2);
+ }
+ const U1=.03,U2=.87,U3=.90;
+ const at=u=>{u=Math.min(1,Math.max(0,u));if(u<U1)return[0,Y[0]*(u/U1)];if(u<U2){const f=(u-U1)/(U2-U1)*(M-1),k=Math.min(M-2,Math.floor(f)),g=f-k;return[(u-U1)/(U2-U1)*W,Y[k]+(Y[k+1]-Y[k])*g]}if(u<U3)return[W,Y[M-1]*(1-(u-U2)/(U3-U2))];return[W*(1-(u-U3)/(1-U3)),0]};
+ if(fin(targetLen)&&targetLen>0){let length=0,px=0,py=0;for(let k=0;k<=4000;k++){const p=at(k/4000);if(k)length+=Math.hypot(p[0]-px,p[1]-py);px=p[0];py=p[1]}if(length>0)scale=targetLen/length}
+ return i=>{const k=Math.min(n-1,Math.max(0,i|0)),p=at(end>0?t[k]/end:0);return geo(p[0],p[1])};
+}
+
 function devSerial(){let v=0;try{v=+localStorage.getItem('devid')||0;if(!v){v=(Math.random()*4294967295)>>>0||1;localStorage.setItem('devid',v)}}catch(e){v=1}return v}
 function buildFit(r){
  const out=[],def={},BT={e:0,u8:2,s16:0x83,u16:0x84,s32:0x85,u32:0x86,z32:0x8C,f32:0x88,s:7,b:13},
@@ -1724,13 +1765,16 @@ function buildFit(r){
  M(11,7,[[3,'u16',S.sessFtp||S.ftp]]);
  M(3,21,[[253,'u32',t0],[0,'e',0],[1,'e',0]]);
  const times=activeTimes(r),activeEnd=Math.max(S.realEl||0,times[times.length-1]||0),laps=groupLaps(r,endMs,activeEnd),all={w:[],h:[],c:[],spd:[],core:[],skin:[],hsi:[],quality:[]};
- let dist=0,workJ=0,firstPos=null,lastPos=null;
+ const sampleDistances=new Array(r.length);let totalDistance=0;
+ for(let i=0;i<r.length;i++){sampleDistances[i]=totalDistance;const dt=Math.max(0,(times[i+1]??activeEnd)-times[i]);if(r[i].spd!=null)totalDistance+=r[i].spd/3.6*dt}
+ const profilePos=gps&&$('vRoute')&&$('vRoute').value==='profile'?buildProfileRoute(r,times,totalDistance):null;
+ let dist=totalDistance,workJ=0,firstPos=null,lastPos=null;
  const distAt=new Map(),workAt=new Map();
  r.forEach((x,i)=>{
-  distAt.set(x,dist);workAt.set(x,workJ);
+  distAt.set(x,sampleDistances[i]);workAt.set(x,workJ);
   const dt=Math.max(0,(times[i+1]??activeEnd)-times[i]);
   const speed=x.spd==null?null:x.spd/3.6;
-  if(speed!=null)dist+=speed*dt;
+
   if(x.w!=null)workJ+=x.w*dt;
   if(x.w!=null)all.w.push(x.w);
   if(x.hr!=null)all.h.push(x.hr);
@@ -1743,7 +1787,7 @@ function buildFit(r){
   const f=[[253,'u32',T(x.ts)],[3,'u8',R(x.hr)],[4,'u8',R(x.cad)],[5,'u32',Math.round(distAt.get(x)*100)],
    [6,'u16',speed==null?null:Math.round(speed*1000)],[7,'u16',x.w==null?null:Math.max(0,Math.round(x.w))],
    [29,'u32',Math.round(workAt.get(x))],[73,'u32',speed==null?null:Math.round(speed*1000)]];
-  if(gps){const q=pos(distAt.get(x));if(!firstPos)firstPos=q;lastPos=q;f.push([0,'s32',q[0]],[1,'s32',q[1]])}
+  if(gps){const q=profilePos?profilePos(i):pos(distAt.get(x));if(!firstPos)firstPos=q;lastPos=q;f.push([0,'s32',q[0]],[1,'s32',q[1]])}
   const dv=[[0,'f32',x.core],[10,'f32',x.skin],[19,'u8',x.quality],[95,'f32',x.hsi],[81,'f32',x.core],[82,'f32',x.skin]];
   M(4,20,f,dv);
  });

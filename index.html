@@ -532,7 +532,6 @@ body.analysis-open { overflow: hidden; }
   <label class="file" id="fileLbl" hidden>Last økt (.zwo / .mrc)<input id="file" type="file"></label>
  </div>
  <button class="conn" id="bIntervals" style="min-width:0;justify-content:center"><b>Øktbibliotek</b></button>
- <button class="conn" id="bAnalysis" style="min-width:0;justify-content:center"><b>Analyse</b></button>
  <button class="conn" id="bKeys" title="Hurtigtaster (?)" style="min-width:0;justify-content:center"><b>?</b></button>
 </header>
 <div id="land">
@@ -608,6 +607,7 @@ body.analysis-open { overflow: hidden; }
   <button class="big" id="bSkip" title="Hopp til neste intervall" disabled>Hopp ⏭</button>
   <button class="big" id="bSteps" hidden>Steg ☰</button>
   <button class="big" id="bCool" hidden>Nedkjøring</button>
+  <button class="big" id="bAnalysis" title="Treningsanalyse (A)">Analyse</button>
  </div>
  <div class="rt">
   <button class="big" id="bExp" hidden>Eksport</button>
@@ -642,6 +642,7 @@ body.analysis-open { overflow: hidden; }
   <span><kbd>L</kbd></span><span>Marker runde</span>
   <span><kbd>N</kbd></span><span>Hopp til neste steg (trykk N igjen for å godkjenne)</span>
   <span><kbd>E</kbd></span><span>ERG på / av</span>
+  <span><kbd>A</kbd></span><span>Vis / lukk analyse</span>
   <span><kbd>←</kbd><kbd>→</kbd></span><span>Intensitet (skala)</span>
   <span><kbd>?</kbd></span><span>Denne oversikten</span>
   <span><kbd>Esc</kbd></span><span>Lukk vindu</span>
@@ -1594,6 +1595,7 @@ document.addEventListener('keydown',e=>{
  if(e.code==='Space'){e.preventDefault();if(S.state==='running')pause();else if($('stopdlg').style.display==='flex'){}else start()}
  else if(e.key==='l'||e.key==='L'){$('bLap').click()}
  else if(e.key==='e'||e.key==='E'){$('bErg').click()}
+ else if((e.key==='a'||e.key==='A')&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){$(document.body.classList.contains('analysis-open')?'anClose':'bAnalysis').click()}
  else if((e.key==='n'||e.key==='N'||e.key==='PageDown')&&!e.repeat){if(S.iv.length&&(S.state==='running'||S.state==='paused')&&$('stopdlg').style.display!=='flex')$('bSkip').click()}
  else if(e.key==='ArrowRight'){S.scale=clamp(S.scale+1,40,200);$('scl').textContent=S.scale+'%'}
  else if(e.key==='ArrowLeft'){S.scale=clamp(S.scale-1,40,200);$('scl').textContent=S.scale+'%'}

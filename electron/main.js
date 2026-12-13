@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, nativeImage, session } = require('electron')
+const { app, BrowserWindow, ipcMain, nativeImage, powerSaveBlocker, session } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
 
@@ -337,6 +337,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  powerSaveBlocker.start('prevent-display-sleep')
   app.setName('Innesykkel')
 
   // Allow only Bluetooth for the app window. Deny all other permission requests.

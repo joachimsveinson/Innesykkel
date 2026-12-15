@@ -660,7 +660,7 @@ body.analysis-open { overflow: hidden; }
 <aside id="steps" hidden aria-label="Steg i økten"><h2><span>Steg i økten</span><button class="big" id="stClose" style="font-size:12px;min-width:0;padding:4px 12px;min-height:32px">Lukk</button></h2><div id="stl"></div></aside>
 <div id="helpdlg" class="modal" hidden><div class="mbox"><b>Slik fungerer Puls-ERG</b><ol>
  <li><b>Oppvarming:</b> fast watt (standard 50 % av FTP). Juster med ±5 W hvis starten blir for hard. Regulatoren er av.</li>
- <li><b>Regulering:</b> appen ser på pulsen siste 10 s og beregner forventet puls ca. 30 s fram. Den sikter litt under pulstaket. Når beregnet puls når taket, senkes watten med 2–8 W, høyst hvert 15. s. Wattøkning følger fortsatt båndet.</li>
+ <li><b>Regulering:</b> Appen beregner forventet puls ca. 30 s fram og sikter litt under pulstaket. Når beregnet puls er mer enn 0,5 bpm over taket, senkes watten med 2–8 W, høyst hvert 30. s. Wattøkning følger fortsatt båndet.</li>
  <li><b>Wattområdet</b> (% av FTP) er harde grenser – watten går aldri utenfor, uansett puls.</li>
  <li><b>Regulator:</b> «Varsel» farger bare pulsen, «Av» holder watten. Du kan justere med ±5 W når som helst.</li></ol>
  <button class="big go" id="helpOk" style="font-size:13px;min-height:40px">Skjønner</button></div></div>
@@ -807,7 +807,7 @@ const PM_MAX_PCT=15;
 const CURVE_SMOOTH_S=10;
 const HR_AIM_FRAC=.3;
 const HR_UP_TOL=0;
-const HR_DOWN_TOL=0;
+const HR_DOWN_TOL=.5;
 const PM_MIN_STEP_S=20;
 
 const HC={cap:130,band:5,lo:56,hi:75,warm:10,wp:50,cool:0,mode:'auto'};
@@ -2036,8 +2036,8 @@ function hrTick(newSec,hr){
  if(S.hrb.length>=30&&S.hr30!=null){const h10=avg(S.hrb.slice(-10)),hOld=avg(S.hrb.slice(0,10));if(h10!=null&&hOld!=null)S.hrProj=h10+clamp(1.5*(h10-hOld),-3,3)}
  if(S.hrPhase==='reg'&&newSec&&HC.mode==='auto'&&S.hrProj!=null){
   const top=HC.cap,aim=HC.cap-HC.band*HR_AIM_FRAC,p=S.hrProj;
-  if(re-S.hrLastAdj>=15&&p>top+HR_DOWN_TOL){S.hrW-=clamp(Math.round(1.5*(p-top)),2,8);S.hrLastAdj=re}
-  else if(re-S.hrLastAdj>=15&&p<aim-HR_UP_TOL){S.hrW+=clamp(Math.round((aim-p)*1.5),1,6);S.hrLastAdj=re}
+  if(re-S.hrLastAdj>=30&&p>top+HR_DOWN_TOL){S.hrW-=clamp(Math.round(1.5*(p-top)),2,8);S.hrLastAdj=re}
+  else if(re-S.hrLastAdj>=30&&p<aim-HR_UP_TOL){S.hrW+=clamp(Math.round((aim-p)*1.5),1,6);S.hrLastAdj=re}
  }
  S.hrW=clamp(S.hrW,lo,hi);
  S.hrT=S.hrPhase==='warm'?S.warmW:S.hrPhase==='cool'?S.ftp*HC.lo*.85/100:S.hrW;

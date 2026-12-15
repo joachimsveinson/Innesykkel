@@ -912,11 +912,39 @@ function rememberedSensors(){
  try{return JSON.parse(localStorage.getItem(BT_STORAGE_KEY)||'{}')||{}}catch(e){return{}}
 }
 let BT_REMEMBERED={};
-async function loadRememberedSensors(){BT_REMEMBERED=rememberedSensors();return BT_REMEMBERED}
+async function loadRememberedSensors(){
+ BT_REMEMBERED=rememberedSensors();
+ await autoConnectRememberedSensors();
+ return BT_REMEMBERED;
+}
 function rememberSensor(k,dev){
  if(!dev||!dev.id)return;
  BT_REMEMBERED[k]={id:dev.id,name:dev.name||cName(k)};
  try{localStorage.setItem(BT_STORAGE_KEY,JSON.stringify(BT_REMEMBERED))}catch(e){}
+}
+async function autoConnectRememberedSensors(){
+ if(!navigator.bluetooth||typeof navigator.bluetooth.getDevices!=='function')return;
+ let devices=[];
+ try{devices=await navigator.bluetooth.getDevices()}catch(e){console.warn('Kunne ikke hente tidligere godkjente Bluetooth-enheter',e);return}
+ if(!devices.length)return;
+ for(const k of ['trainer','power','hr','core']){
+  const saved=BT_REMEMBERED[k],c=D[k];
+  if(!saved||!saved.id||c.dev)continue;
+  const dev=devices.find(x=>x.id===saved.id);
+  if(!dev)continue;
+  const duplicate=Object.keys(D).some(other=>other!==k&&D[other].dev&&D[other].dev.id===dev.id);
+  if(duplicate)continue;
+  c.dev=dev;c.manual=false;
+  c.stage='automatisk tilkobling';
+  try{
+   dev.addEventListener('gattserverdisconnected',()=>lost(k));
+   await link(k);
+  }catch(e){
+   console.warn('Automatisk tilkobling mislyktes for '+cName(k),e);
+   try{dev.gatt&&dev.gatt.disconnect()}catch(_){}
+   c.dev=null;c.ok=false;status(k,'Ikke funnet');
+  }
+ }
 }
 async function link(k){
  const c=D[k];status(k,'Kobler til …','try');

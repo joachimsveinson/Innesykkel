@@ -1425,7 +1425,7 @@ function tick(){
    {const pw=fresh('power','w'),tw=fresh('trainer','w');
     if(pw!=null&&tw!=null&&tw>100&&pw/tw>.42&&pw/tw<.58){S.halfN=(S.halfN||0)+1;if(S.halfN===30)toast('Pedalene viser omtrent halv watt mot Kickr. Sjekk i Favero-appen at venstre pedal sender samlet watt (ikke bare venstre side).',true)}else S.halfN=0}
    S.acc||accReset();
-   S.log.push({e:t,realEl:S.realEl,ts:now,w,hr,cad,lrLeft,core,skin,hsi,quality,spd,tgt:S.tgt,lap:S.lapSeq+1});
+   S.log.push({e:t,realEl:S.realEl,ts:now,w,hr,cad,lrLeft,core,skin,hsi,quality,spd,tgt:S.tgt,set:(S.erg&&S.tgt!=null)?S.tgt+S.off:null,cap:S.kind==='hr'?HC.cap:null,lap:S.lapSeq+1});
    accAdd(S.log[S.log.length-1]);
    if(hr>S.hrmax)S.hrmax=hr;
    [['w',w],['h',hr],['c',cad]].forEach(([k,v])=>{if(v!=null){S.lap.s[k][0]+=v;S.lap.s[k][1]++}});
@@ -1893,6 +1893,9 @@ function buildFit(r){
  desc(95,'heat_strain_index','f32','a.u.',20,null);
  desc(81,'CIQ_core_temperature','f32','C',20,null);
  desc(82,'CIQ_skin_temperature','f32','C',20,null);
+ desc(20,'target_power','u16','W',20,null);
+ desc(21,'erg_setpoint','u16','W',20,null);
+ desc(22,'hr_cap','u8','bpm',20,null);
  desc(1,'avg_core_temperature','f32','C',19,158);
  desc(2,'max_core_temperature','f32','C',19,160);
  desc(3,'min_core_temperature','f32','C',19,159);
@@ -1934,7 +1937,7 @@ function buildFit(r){
    [6,'u16',speed==null?null:Math.round(speed*1000)],[7,'u16',x.w==null?null:Math.max(0,Math.round(x.w))],
    [29,'u32',Math.round(workAt.get(x))],[73,'u32',speed==null?null:Math.round(speed*1000)]];
   if(gps){const q=profilePos?profilePos(i):pos(distAt.get(x));if(!firstPos)firstPos=q;lastPos=q;f.push([0,'s32',q[0]],[1,'s32',q[1]])}
-  const dv=[[0,'f32',x.core],[10,'f32',x.skin],[19,'u8',x.quality],[95,'f32',x.hsi],[81,'f32',x.core],[82,'f32',x.skin]];
+  const dv=[[0,'f32',x.core],[10,'f32',x.skin],[19,'u8',x.quality],[95,'f32',x.hsi],[81,'f32',x.core],[82,'f32',x.skin],[20,'u16',R(x.tgt)],[21,'u16',R(x.set)],[22,'u8',R(x.cap)]];
   M(4,20,f,dv);
  });
  laps.forEach((l,li)=>{
@@ -2018,9 +2021,9 @@ $3('bCsv').onclick=()=>{
   const speed=x.spd==null?null:x.spd/3.6;
   if(speed!=null)dist+=speed*dt;
   return [((x.ts-r[0].ts)/1000).toFixed(3),v(x.w),v(x.hr),v(x.cad),speed==null?'':speed.toFixed(3),dist.toFixed(2),
-   v(x.core,2),v(x.skin,2),v(x.hsi,2),v(x.quality)].join(',');
+   v(x.core,2),v(x.skin,2),v(x.hsi,2),v(x.quality),v(x.tgt),v(x.set),v(x.cap)].join(',');
  });
- dl(stamp()+'_streams.csv','time,watts,heartrate,cadence,velocity_smooth,distance,core_temperature,skin_temperature,heat_strain_index,core_data_quality\n'+rows.join('\n'),'text/csv');
+ dl(stamp()+'_streams.csv','time,watts,heartrate,cadence,velocity_smooth,distance,core_temperature,skin_temperature,heat_strain_index,core_data_quality,target_watts,erg_setpoint,hr_cap\n'+rows.join('\n'),'text/csv');
 };
 
 /* ---------- Moduser: fri tur / treningsøkt / puls-ERG ---------- */

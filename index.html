@@ -1210,8 +1210,38 @@ let ac,wl;
 function beep(f,d){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.3;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
 async function lock(){try{wl=await navigator.wakeLock.request('screen')}catch(e){}}
 function unlock(){try{wl&&wl.release()}catch(e){}wl=null}
+let BT_RESUME_PROMISE=null,BT_RESUME_LAST=0;
+async function reconnectSensorsAfterResume(){
+ if(document.visibilityState!=='visible'||(S.state!=='running'&&S.state!=='paused'))return;
+ if(BT_RESUME_PROMISE)return BT_RESUME_PROMISE;
+ if(Date.now()-BT_RESUME_LAST<1500)return;
+ BT_RESUME_LAST=Date.now();
+ BT_RESUME_PROMISE=(async()=>{
+  try{
+   await BT_REMEMBERED_READY;
+   await autoConnectRememberedSensors();
+   for(const k of Object.keys(D)){
+    const c=D[k];
+    if(!c.dev||c.manual||c.retrying)continue;
+    const disconnected=!c.dev.gatt||!c.dev.gatt.connected;
+    const stale=c.t&&Date.now()-c.t>8000;
+    if(disconnected||!c.ok||stale){
+     c.ok=false;
+     lost(k);
+    }
+   }
+  }catch(e){console.warn('Kunne ikke gjenopprette Bluetooth etter retur til appen',e)}
+ })().finally(()=>{BT_RESUME_PROMISE=null});
+ return BT_RESUME_PROMISE;
+}
 document.addEventListener('visibilitychange',()=>{
- if(document.visibilityState==='visible'&&S.state==='running')lock();
+ if(document.visibilityState==='visible'){
+  if(S.state==='running')lock();
+  reconnectSensorsAfterResume();
+ }
+});
+window.addEventListener('pageshow',()=>{
+ if(document.visibilityState==='visible')reconnectSensorsAfterResume();
 });
 // Warn only when an active sensor has stopped delivering fresh notifications.
 // Hiding or minimizing the window alone is not evidence of missing sensor data.

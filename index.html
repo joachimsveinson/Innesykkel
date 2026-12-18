@@ -950,17 +950,22 @@ function rememberSensor(k,dev){
  }
 }
 async function autoConnectRememberedSensors(){
+ const keys=['trainer','power','hr','core'];
  if(!navigator.bluetooth||typeof navigator.bluetooth.getDevices!=='function')return;
+ for(const k of keys){if(BT_REMEMBERED[k]?.id&&!D[k].dev)status(k,'Søker etter lagret sensor …','try')}
  let devices=[];
- try{devices=await navigator.bluetooth.getDevices()}catch(e){console.warn('Kunne ikke hente tidligere godkjente Bluetooth-enheter',e);return}
- if(!devices.length)return;
- for(const k of ['trainer','power','hr','core']){
+ try{devices=await navigator.bluetooth.getDevices()}catch(e){
+  console.warn('Kunne ikke hente tidligere godkjente Bluetooth-enheter',e);
+  for(const k of keys){if(BT_REMEMBERED[k]?.id&&!D[k].dev)status(k,'Trykk for å velge sensor')}
+  return;
+ }
+ for(const k of keys){
   const saved=BT_REMEMBERED[k],c=D[k];
   if(!saved||!saved.id||c.dev)continue;
   const dev=devices.find(x=>x.id===saved.id);
-  if(!dev)continue;
-  const duplicate=Object.keys(D).some(other=>other!==k&&D[other].dev&&D[other].dev.id===dev.id);
-  if(duplicate)continue;
+  if(!dev){status(k,'Ikke funnet · trykk for å velge');continue}
+  const duplicate=Object.keys(D).find(other=>other!==k&&D[other].dev&&D[other].dev.id===dev.id);
+  if(duplicate){status(k,'Enheten brukes av '+cName(duplicate));continue}
   c.dev=dev;c.manual=false;
   c.stage='automatisk tilkobling';
   try{
@@ -969,7 +974,7 @@ async function autoConnectRememberedSensors(){
   }catch(e){
    console.warn('Automatisk tilkobling mislyktes for '+cName(k),e);
    try{dev.gatt&&dev.gatt.disconnect()}catch(_){}
-   c.dev=null;c.ok=false;status(k,'Ikke funnet');
+   c.dev=null;c.ok=false;status(k,'Tilkobling feilet · trykk for å velge');
   }
  }
 }

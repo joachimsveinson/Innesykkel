@@ -805,9 +805,11 @@ const PM_STEP_W=3;
 const PM_DEADBAND_W=1;
 const PM_MAX_PCT=15;
 const CURVE_SMOOTH_S=10;
-const HR_AIM_FRAC=.5;
-const HR_UP_TOL=0;
-const HR_DOWN_TOL=0;
+const HR_AIM_FRAC=.6;
+const HR_UP_TOL=1;
+const HR_DOWN_TOL=1;
+const HR_ADJ_INTERVAL_S=10;
+const HR_PROJ_LIMIT=4;
 const PM_MIN_STEP_S=10;
 
 const HC={cap:130,band:5,lo:56,hi:72,warm:10,wp:50,cool:0,mode:'auto'};
@@ -2096,11 +2098,28 @@ function hrTick(newSec,hr){
  if(S.hrPhase==='cool'&&re-S.coolT0>=HC.cool*60){finish();return true}
  const hs=S.hrb.filter(x=>x!=null);S.hr30=hs.length>=15?avg(hs):null;
  S.hrProj=null;
- if(S.hrb.length>=30&&S.hr30!=null){const h10=avg(S.hrb.slice(-10)),hOld=avg(S.hrb.slice(0,10));if(h10!=null&&hOld!=null)S.hrProj=h10+clamp(1.5*(h10-hOld),-3,3)}
- if(S.hrPhase==='reg'&&newSec&&HC.mode==='auto'&&S.hrProj!=null){
+ let hrTrend=0;
+ if(S.hrb.length>=20&&S.hr30!=null){
+  const recent=avg(S.hrb.slice(-10)),prior=avg(S.hrb.slice(-20,-10));
+  if(recent!=null&&prior!=null){
+   hrTrend=(recent-prior)/10;
+   S.hrProj=recent+clamp(hrTrend*10,-HR_PROJ_LIMIT,HR_PROJ_LIMIT);
+  }
+ }
+ if(S.hrPhase==='reg'&&newSec&&HC.mode==='auto'&&S.hrProj!=null&&re-S.hrLastAdj>=HR_ADJ_INTERVAL_S){
   const top=HC.cap,aim=HC.cap-HC.band*HR_AIM_FRAC,p=S.hrProj;
-  if(re-S.hrLastAdj>=30&&p>top+HR_DOWN_TOL){S.hrW-=clamp(Math.round(1.5*(p-top)),2,8);S.hrLastAdj=re}
-  else if(re-S.hrLastAdj>=30&&p<aim-HR_UP_TOL){S.hrW+=clamp(Math.round((aim-p)*1.5),1,6);S.hrLastAdj=re}
+  if(p>=top-HR_DOWN_TOL){
+   const excess=Math.max(0,p-top);
+   const step=p>=top?clamp(Math.round(3+excess*2),3,10):clamp(Math.round(2+hrTrend*12),2,5);
+   S.hrW-=step;
+   S.hrLastAdj=re;
+  }else if(p<aim-HR_UP_TOL&&hrTrend<=.05){
+   S.hrW+=clamp(Math.round((aim-p)*.7),1,3);
+   S.hrLastAdj=re;
+  }else if(p>=aim-HR_UP_TOL&&hrTrend>.12){
+   S.hrW-=2;
+   S.hrLastAdj=re;
+  }
  }
  S.hrW=clamp(S.hrW,lo,hi);
  S.hrT=S.hrPhase==='warm'?S.warmW:S.hrPhase==='cool'?S.ftp*HC.lo*.85/100:S.hrW;

@@ -200,7 +200,7 @@ function updateBluetoothPicker(request, devices) {
   // The user has already chosen this sensor category in the main window.
   // Reuse the exact previously approved device without showing another picker.
   const rememberedDevice = request.preferred?.id && request.devices.find(device => device.deviceId === request.preferred.id)
-  if (rememberedDevice && !request.autoSelected) {
+  if (rememberedDevice && request.pickerReady && !request.autoSelected) {
     request.autoSelected = true
     finishBluetoothRequest(request, rememberedDevice.deviceId)
     return
@@ -268,18 +268,8 @@ function installBluetoothDevicePicker(win) {
 
       picker.loadFile(path.join(__dirname, 'bluetooth-picker.html')).then(() => {
         if (activeBluetoothRequest === request && !picker.isDestroyed()) {
-          picker.webContents.send('bluetooth-picker:update', {
-            devices: request.devices.map((device, index) => ({
-              id: device.deviceId,
-              name: device.deviceName || 'Bluetooth-enhet uten navn',
-              preferred: !!request.preferred && (
-                (request.preferred.id && request.preferred.id === device.deviceId) ||
-                (request.preferred.name && request.preferred.name.toLocaleLowerCase() === String(device.deviceName || '').toLocaleLowerCase())
-              ),
-              index: index + 1
-            })),
-            preferredName: request.preferred?.name || null
-          })
+          request.pickerReady = true
+          updateBluetoothPicker(request, request.devices)
         }
       }).catch(error => {
         console.error('Could not open Bluetooth picker', error)

@@ -197,6 +197,14 @@ function finishBluetoothRequest(request, deviceId = '') {
 
 function updateBluetoothPicker(request, devices) {
   request.devices = (devices || []).filter(device => device.deviceId)
+  // The user has already chosen this sensor category in the main window.
+  // Reuse the exact previously approved device without showing another picker.
+  const rememberedDevice = request.preferred?.id && request.devices.find(device => device.deviceId === request.preferred.id)
+  if (rememberedDevice && !request.autoSelected) {
+    request.autoSelected = true
+    finishBluetoothRequest(request, rememberedDevice.deviceId)
+    return
+  }
   if (request.picker && !request.picker.isDestroyed() && request.picker.webContents.isLoading() === false) {
     request.picker.webContents.send('bluetooth-picker:update', {
       devices: request.devices.map((device, index) => ({

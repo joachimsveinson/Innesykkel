@@ -810,7 +810,7 @@ const HR_UP_TOL=1;
 const HR_DOWN_TOL=1;
 const HR_ADJ_INTERVAL_S=10;
 const HR_PROJ_LIMIT=4;
-const PM_MIN_STEP_S=10;
+const PM_MIN_STEP_S=60;
 
 const HC={cap:130,band:5,lo:56,hi:72,warm:10,wp:50,cool:0,mode:'auto'};
 try{Object.assign(HC,JSON.parse(localStorage.getItem('hrcfg')||'{}'))}catch(e){}
@@ -1463,6 +1463,8 @@ function tick(){
    S.wasFree=fr;
   }
   S.i=i;
+  const blockId=o?o.b:null;
+  if(S.lastBlock!==blockId){S.off=0;S.pb=[];S.lastBlock=blockId}
   const pc=o?(o.p0!=null?o.p0+(o.p1-o.p0)*(t-o.s)/o.d:o.p):0;
   S.tgt=S.kind==='hr'?(S.hrT??null):o&&!o.free?S.ftp*pc/100*S.scale/100:(S.erg?S.fixW:null);
   if(S.tgt!=null&&S.prev!=null&&Math.abs(S.tgt-S.prev)>5)S.pb=[];

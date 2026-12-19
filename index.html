@@ -1416,10 +1416,12 @@ function closeLap(){
  const sec=S.realEl-L.startReal;
  if(sec>=1){const extra=lapMetrics(S.log,L.startReal,S.realEl);S.laps.push({sec,w:lapAvg(L,'w'),h:lapAvg(L,'h'),c:lapAvg(L,'c'),mx:L.mx,hr20:extra.hr20,ef:extra.ef});}
 }
-function accReset(){S.acc={dist:0,j:0,hrS:0,hrN:0,q:[],qs:0,np4:0,npN:0}}
+function accReset(){S.acc={dist:0,j:0,wN:0,hrS:0,hrN:0,q:[],qs:0,np4:0,npN:0}}
 function accAdd(x){
- const a=S.acc;a.dist+=(x.spd||0)/3.6;const w=x.w==null?0:x.w;a.j+=w;
+ const a=S.acc;a.dist+=(x.spd||0)/3.6;
  if(x.hr!=null){a.hrS+=x.hr;a.hrN++}
+ if(x.w==null){a.q=[];a.qs=0;return}
+ const w=x.w;a.j+=w;a.wN++;
  a.q.push(w);a.qs+=w;if(a.q.length>30)a.qs-=a.q.shift();
  if(a.q.length===30){a.np4+=Math.pow(a.qs/30,4);a.npN++}
 }
@@ -1518,7 +1520,7 @@ setInterval(tick,200);
 function hold(k,v){const n=Date.now();if(v!=null){S.hd[k]={v,t:n};return v}const h=S.hd[k];return h&&n-h.t<=10000?h.v:null}
 
 /* ---------- Øktkontroll ---------- */
-function save(){try{localStorage.setItem('sess',JSON.stringify({log:S.log,el:S.el,realEl:S.realEl,scale:S.scale,iv:S.iv,hrmax:S.hrmax,off:S.off,laps:S.laps,lapSeq:S.lapSeq,kind:S.kind,hrW:S.hrW,hrPhase:S.hrPhase,hrW0:S.hrW0,warmW:S.warmW,coolT0:S.coolT0,sessFtp:S.sessFtp}))}catch(e){}}
+function save(){try{localStorage.setItem('sess',JSON.stringify({log:S.log,el:S.el,realEl:S.realEl,scale:S.scale,iv:S.iv,hrmax:S.hrmax,off:S.off,laps:S.laps,lapSeq:S.lapSeq,kind:S.kind,hrW:S.hrW,hrPhase:S.hrPhase,hrLastAdj:S.hrLastAdj,hrW0:S.hrW0,warmW:S.warmW,coolT0:S.coolT0,sessFtp:S.sessFtp}))}catch(e){}}
 function start(){
  if(S.state==='idle'||S.state==='done'){
   S.log=[];S.el=0;S.lastT=-1;S.startTime=null;S.off=0;S.pb=[];S.wb=[];S.hrmax=0;S.lap=null;S.lapSeq=0;
@@ -1705,9 +1707,9 @@ function render(){
 
  const L=S.lap,m=k=>L&&L.s[k][1]?L.s[k][0]/L.s[k][1]:null;
  [['w3s',w3],['hr',hr],['cad',cad],['core',core],['skin',skin],['hrmax',S.hrmax||null],['hrz',hrpct]].forEach(([id,v])=>$3(id).classList.toggle('nil',v==null));
- {const a=S.acc||(accReset(),S.acc),np=accNP(),ah=a.hrN?a.hrS/a.hrN:null,avgW=S.log.length?a.j/S.log.length:null,ef=ah?((np!=null?np:avgW)/ah):null;
+ {const a=S.acc||(accReset(),S.acc),np=accNP(),ah=a.hrN?a.hrS/a.hrN:null,avgW=a.wN?a.j/a.wN:null,ef=ah?((np!=null?np:avgW)/ah):null;
   $3('sDist').textContent=(a.dist/1000).toFixed(a.dist<10000?2:1);$3('sKj').textContent=Math.round(a.j/1000);
-  $3('sEf').textContent=ef!=null?ef.toFixed(2):'0.00';const F=S.sessFtp||S.ftp,tss=np!=null&&F?(S.log.length*np*(np/F))/(F*3600)*100:null;$3('sTss').textContent=tss!=null?Math.round(tss):'0';$3('sNp').textContent=np!=null?Math.round(np):'0';$3('sAh').textContent=ah!=null?Math.round(ah):'0';
+  $3('sEf').textContent=ef!=null?ef.toFixed(2):'0.00';const F=S.sessFtp||S.ftp,tss=np!=null&&F?(S.realEl*np*(np/F))/(F*3600)*100:null;$3('sTss').textContent=tss!=null?Math.round(tss):'0';$3('sNp').textContent=np!=null?Math.round(np):'0';$3('sAh').textContent=ah!=null?Math.round(ah):'0';
   [['sDist',a.dist>0],['sKj',a.j>0],['sEf',ef!=null],['sTss',tss!=null&&tss>=.5],['sNp',np!=null],['sAh',ah!=null]].forEach(([id,v])=>$3(id).classList.toggle('nil',!v))}
 
  {const wOf=x=>x.free?'Fri':Math.round(S.ftp*(x.p0!=null?(x.p0+x.p1)/2:x.p)/100*S.scale/100)+' W';
@@ -2021,8 +2023,8 @@ function buildFit(r){
  devInfo(tN,true);
  const avgW=mean(all.w),avgH=mean(all.h),avgC=mean(all.c),avgSpeed=timerMs?dist/(timerMs/1000):null,
   maxSpeed=mx(all.spd),ftp=S.sessFtp||S.ftp;
- let np=0;{const q=[];let sq=0,n4=0,nn=0;for(const x of r){const w=x.w==null?0:x.w;q.push(w);sq+=w;if(q.length>30)sq-=q.shift();if(q.length===30){n4+=Math.pow(sq/30,4);nn++}}np=nn?Math.pow(n4/nn,.25):(avgW||0)}
- const ifv=ftp?np/ftp:null,tss=ifv&&timerMs?(timerMs/1000*np*ifv)/(ftp*3600)*100:null;
+ const np=accNP();
+ const ifv=ftp&&np!=null?np/ftp:null,tss=ifv!=null&&timerMs?(timerMs/1000*np*ifv)/(ftp*3600)*100:null;
  const sf=[[253,'u32',tN],[2,'u32',t0],[7,'u32',Math.round(elapsedMs)],[8,'u32',timerMs],[9,'u32',Math.round(dist*100)],
   [0,'e',8],[1,'e',1],[5,'e',2],[6,'e',SUB],[25,'u16',0],[26,'u16',laps.length],
   [14,'u16',avgSpeed==null?null:Math.round(avgSpeed*1000)],[15,'u16',maxSpeed==null?null:Math.round(maxSpeed*1000)],
@@ -2065,7 +2067,7 @@ $3('bTcx').onclick=()=>{
     (x.cad!=null?`<Cadence>${Math.round(x.cad)}</Cadence>`:'')+ext+`</Trackpoint>`;
   }).join('\n');
   const dist=l.pts.reduce((s,p)=>{const i=indexOf.get(p),dt=Math.max(0,(times[i+1]??activeEnd)-times[i]);return s+(p.spd||0)/3.6*dt},0);
-  return `<Lap StartTime="${oslo(l.startTs).s}"><TotalTimeSeconds>${Math.round(l.sec)}</TotalTimeSeconds><DistanceMeters>${dist.toFixed(1)}</DistanceMeters>${lapHr}<Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod><Track>${trackPts}</Track></Lap>`;
+  return `<Lap StartTime="${oslo(l.startTs).s}"><TotalTimeSeconds>${Math.round(l.timerSec)}</TotalTimeSeconds><DistanceMeters>${dist.toFixed(1)}</DistanceMeters>${lapHr}<Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod><Track>${trackPts}</Track></Lap>`;
  }).join('\n');
 
  const t0=oslo(r[0].ts).s;
@@ -2478,7 +2480,7 @@ const BT_REMEMBERED_READY=loadRememberedSensors();
 
 /* ---------- Moduser, modaler og hurtigtaster ---------- */
 function openSummary(){
- const a=S.acc||(accReset(),S.acc),np=accNP(),ah=a.hrN?a.hrS/a.hrN:null,avgW=S.log.length?a.j/S.log.length:null,ef=ah?((np!=null?np:avgW)/ah):null,F=S.sessFtp||S.ftp,tss=np!=null&&F?(S.log.length*np*(np/F))/(F*3600)*100:null;
+ const a=S.acc||(accReset(),S.acc),np=accNP(),ah=a.hrN?a.hrS/a.hrN:null,avgW=a.wN?a.j/a.wN:null,ef=ah?((np!=null?np:avgW)/ah):null,F=S.sessFtp||S.ftp,tss=np!=null&&F?(S.realEl*np*(np/F))/(F*3600)*100:null;
  const cell=(l,v)=>`<div><span>${l}</span><b>${v}</b></div>`;
  $('sumgrid').innerHTML=cell('Tid syklet',fmt(S.realEl))+cell('Distanse',(a.dist/1000).toFixed(2)+' km')+cell('Energi',Math.round(a.j/1000)+' kJ')
   +cell('Snitt watt',avgW!=null?Math.round(avgW)+' W':'–')+cell('NP',np!=null?Math.round(np)+' W':'–')+cell('Snitt puls',ah!=null?Math.round(ah)+' bpm':'–')
@@ -2496,10 +2498,10 @@ document.addEventListener('keydown',e=>{
 });
 /* ---------- Gjenopprett økt ---------- */
 function doRestore(r){
- Object.assign(S,{log:r.log,el:r.el,realEl:r.realEl||r.log.length,scale:r.scale,hrmax:r.hrmax,off:r.off,laps:r.laps||[],lapSeq:r.lapSeq||0,state:'paused'});
+ Object.assign(S,{log:r.log,el:r.el,realEl:r.realEl??r.log.length,scale:r.scale,hrmax:r.hrmax,off:r.off,laps:r.laps||[],lapSeq:r.lapSeq||0,state:'paused'});
  accReset();S.log.forEach(accAdd);
  if(r.sessFtp){S.sessFtp=r.sessFtp;S.ftp=r.sessFtp;$('ftp').value=S.ftp}
- setKind(r.kind||(r.iv&&r.iv.length?'workout':'free'));Object.assign(S,{hrW:r.hrW??null,hrPhase:r.hrPhase??null,hrW0:r.hrW0,warmW:r.warmW,coolT0:r.coolT0});
+ setKind(r.kind||(r.iv&&r.iv.length?'workout':'free'));Object.assign(S,{hrW:r.hrW??null,hrPhase:r.hrPhase??null,hrLastAdj:Number.isFinite(r.hrLastAdj)?r.hrLastAdj:S.realEl,hrW0:r.hrW0,warmW:r.warmW,coolT0:r.coolT0});
  if(r.iv&&r.iv.length){setWorkout(r.iv);S.i=S.iv.findIndex(x=>S.el>=x.s&&x.el<x.s+x.d)}
  $3('scl').textContent=S.scale+'%';toast('Økt gjenopprettet – trykk Fortsett');ui();render();
 }

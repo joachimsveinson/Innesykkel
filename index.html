@@ -857,7 +857,24 @@ const D={
  hr:{svc:0x180D,chr:0x2A37,parse(v){this.hr=(v.getUint8(0)&1)?v.getUint16(1,true):v.getUint8(1)}},
  core:{svc:CORE_SVC,chr:CORE_CHR,parse(v){const f=v.getUint8(0);this.core=v.getInt16(1,true)/100;this.skin=(f&1)&&v.byteLength>=5?v.getInt16(3,true)/100:null;this.quality=v.byteLength>5?v.getUint8(5):null;this.hsi=v.byteLength>=10?v.getUint8(9)/10:null}}
 };
-const fresh=(k,f)=>{const c=D[k];return c.ok&&Date.now()-c.t<5000&&c[f]!=null?c[f]:null};
+const measuredFields=new Set(['w','cad','lrLeft','speed','hr','core','skin','hsi','quality']);
+const fresh=(k,f)=>{const c=D[k],t=c.fieldTimes?.[f];return c.ok&&t!=null&&Date.now()-t<5000&&c[f]!=null?c[f]:null};
+function receiveMeasurement(c,value){
+ const updates={};
+ const parsed=new Proxy(c,{
+  get:(target,key)=>Object.prototype.hasOwnProperty.call(updates,key)?updates[key]:target[key],
+  set:(_,key,v)=>(updates[key]=v,true)
+ });
+ c.parse.call(parsed,value);
+ const now=Date.now();c.fieldTimes||={};
+ for(const [field,v] of Object.entries(updates)){
+  if(measuredFields.has(field)){
+   if(v!=null&&Number.isFinite(v))c.fieldTimes[field]=now;
+   else delete c.fieldTimes[field];
+  }
+ }
+ Object.assign(c,updates);c.t=now;c.staleWarned=false;
+}
 function status(k,txt,cls){const b=document.querySelector(`[data-k=${k}]`);b.querySelector('small').textContent=txt;b.className='conn '+(cls||'')}
 let sdK=null;
 function disconnectSensor(k){const c=D[k];c.manual=true;c.ok=false;try{c.dev&&c.dev.gatt&&c.dev.gatt.disconnect()}catch(e){}c.dev=null;status(k,'Frakoblet')}
@@ -985,14 +1002,26 @@ async function link(k){
  c.stage='koble til (gatt.connect)';const srv=await c.dev.gatt.connect();
  c.stage='finne tjeneste';const svc=await srv.getPrimaryService(U(c.svc));
  c.stage='finne karakteristikk';const ch=await svc.getCharacteristic(U(c.chr));
- c.srv=srv;c.svcObj=svc;c.ch=ch;c.n=0;
- ch.addEventListener('characteristicvaluechanged',e=>{c.t=Date.now();c.staleWarned=false;c.n=(c.n||0)+1;try{if(k==='core'){const v=e.target.value;c.rawHex=Array.from(new Uint8Array(v.buffer,v.byteOffset,v.byteLength)).map(x=>x.toString(16).padStart(2,'0')).join(' ')}c.parse(e.target.value)}catch(err){c.err=String(err)}});
+ c.srv=srv;c.svcObj=svc;c.ch=ch;c.n=0;c.fieldTimes={};
+ ch.addEventListener('characteristicvaluechanged',e=>{
+  if(c.ch!==ch)return;
+  c.n=(c.n||0)+1;
+  try{if(k==='core'){const v=e.target.value;c.rawHex=Array.from(new Uint8Array(v.buffer,v.byteOffset,v.byteLength)).map(x=>x.toString(16).padStart(2,'0')).join(' ')}
+   receiveMeasurement(c,e.target.value)
+  }catch(err){c.err=String(err)}
+ });
  c.stage='slå på varsler (startNotifications)';await ch.startNotifications();
  await readBattery(c,srv);
  if(k==='trainer'){
   c.stage='kontrollpunkt 0x2AD9';c.cp=await svc.getCharacteristic(U(0x2AD9));
-  try{await c.cp.startNotifications()}catch(e){}
-  S.lastErg=null;S.mode=null;await cpWrite([0x00]);await cpWrite([0x07]);
+  const cp=c.cp;
+  cp.addEventListener('characteristicvaluechanged',e=>{
+   const v=e.target.value;
+   if(c.cp===cp&&v.byteLength>=3&&v.getUint8(0)===0x80)c.cpReply?.(v.getUint8(1),v.getUint8(2));
+  });
+  c.cpNotify=false;
+  try{await cp.startNotifications();c.cpNotify=true}catch(e){}
+  S.lastErg=null;S.pendingErg=null;S.ergRetryAt=0;S.mode=null;await cpWrite([0x00]);await cpWrite([0x07]);
  }
  c.ok=true;c.t=Date.now();rememberSensor(k,c.dev);status(k,c.dev.name||'Tilkoblet','on');
 }
@@ -1007,9 +1036,45 @@ async function lost(k){
  }
  c.retrying=false;
 }
-let q=Promise.resolve();
-function cpWrite(a){const c=D.trainer;if(!c.cp)return q;q=q.then(()=>c.cp.writeValueWithResponse(new Uint8Array(a))).catch(()=>{});return q}
-function setErg(w){w=Math.round(clamp(w,0,2000));if(w===S.lastErg||!D.trainer.cp)return;S.lastErg=w;cpWrite([0x05,w&255,(w>>8)&255])}
+let q=Promise.resolve(),lastCommandWarning=0;
+function cpWrite(a){
+ const c=D.trainer,cp=c.cp;
+ if(!cp)return Promise.resolve(false);
+ const send=async()=>{
+  if(c.cp!==cp)return false;
+  let timer,resolveReply;
+  const reply=c.cpNotify?new Promise(resolve=>{
+   resolveReply=resolve;
+   c.cpReply=(op,result)=>{if(op===a[0])resolve(result===1)};
+   timer=setTimeout(()=>resolve(false),2000);
+  }):null;
+  try{
+   await cp.writeValueWithResponse(new Uint8Array(a));
+   const ok=reply?await reply:true;
+   if(!ok)throw new Error('Treneren bekreftet ikke kommandoen');
+   return true;
+  }catch(e){
+   if(Date.now()-lastCommandWarning>10000){
+    lastCommandWarning=Date.now();toast('Trenerkommando mislyktes. Kontroller tilkoblingen.',true);
+   }
+   return false;
+  }finally{clearTimeout(timer);if(resolveReply)c.cpReply=null}
+ };
+ q=q.then(send,send);
+ return q;
+}
+function setErg(w){
+ w=Math.round(clamp(w,0,2000));
+ if(w===S.lastErg||S.pendingErg||!D.trainer.ok||!D.trainer.cp||Date.now()<(S.ergRetryAt||0))return;
+ const pending={w};S.pendingErg=pending;
+ cpWrite([0x05,w&255,(w>>8)&255]).then(ok=>{
+  if(S.pendingErg!==pending)return;
+  S.pendingErg=null;
+  if(ok)S.lastErg=w;
+  else{S.lastErg=null;S.ergRetryAt=Date.now()+2000}
+  if(S.state==='paused'&&w!==50&&ok)setErg(50);
+ });
+}
 function setGrade(gPct){const v=Math.round(gPct*100);cpWrite([0x11,0,0,v&255,(v>>8)&255,40,51])}
 
 /* ---------- Økter (ZWO / MRC) ---------- */
@@ -1409,7 +1474,7 @@ function checkSensorFreshness(){
 setInterval(checkSensorFreshness,1000);
 
 /* ---------- Ny runde / hopp ---------- */
-function lapStart(b){S.lap={b,startEl:S.el,startReal:S.realEl,s:{w:[0,0],h:[0,0],c:[0,0]},mx:0}}
+function lapStart(b){S.lap={b,startEl:S.el,startReal:S.realEl,logStart:S.log.length,s:{w:[0,0],h:[0,0],c:[0,0]},mx:0}}
 function closeLap(){
  const L=S.lap;S.lap=null;
  if(!L)return;
@@ -1443,12 +1508,16 @@ function tick(){
  if(S.state==='running'){
   if(S.armed){
    const cd=fresh('power','cad')??fresh('trainer','cad'),pw=fresh('power','w')??fresh('trainer','w');
-   if((cd!=null&&cd>0)||(pw!=null&&pw>=PEDAL_START_W)){S.armed=false;S.startTime=Date.now();S.lastNow=null;S.lastT=-1;ui();toast('Økten startet')}
-   else{render();return}
+   if((cd!=null&&cd>0)||(pw!=null&&pw>=PEDAL_START_W)){S.armed=false;S.clockLast=performance.now();S.clockWall=Date.now();S.lastT=-1;ui();toast('Økten startet')}
+   else{paintTick();return}
   }
-  const now=Date.now();
-  if(!S.startTime)S.startTime=now-(S.el*1000);
-  S.el=Math.floor((now-S.startTime)/1000);
+  const now=Date.now(),mono=performance.now();
+  const dt=S.clockLast==null?0:Math.max(0,mono-S.clockLast);
+  if(dt>2500||(S.clockWall!=null&&now-S.clockWall>2500)){
+   pause();toast('Økten ble satt på pause etter et tidsavbrudd.',true);render();return;
+  }
+  S.clockLast=mono;S.clockWall=now;S.clockMs=(S.clockMs??S.el*1000)+dt;
+  S.el=Math.floor(S.clockMs/1000);S.realEl+=dt/1000;
   const t=S.el;
   let i=-1,o=null;
   if(S.iv.length){i=S.iv.findIndex(x=>t>=x.s&&t<x.s+x.d);if(i>=0)o=S.iv[i]}
@@ -1476,8 +1545,9 @@ function tick(){
   const pp=fresh('power','w'),w=hold('pw',pp)??hold('tw',fresh('trainer','w'));
   const newSec=t!==S.lastT;
   if(newSec)S.lastT=t;
+  const source=pp!=null?'power':w!=null?'trainer':null;
+  if(source!==S.wSource){S.wb=[];S.wSource=source}
   S.wb=[...S.wb,w].slice(-25);
-  {const dt=S.lastNow?Math.min(1,(now-S.lastNow)/1000):0;S.lastNow=now;S.realEl+=dt}
   const hr=hold('h',fresh('hr','hr')),cad=hold('c',fresh('power','cad')??fresh('trainer','cad')),lrLeft=fresh('power','lrLeft'),
         core=hold('k',fresh('core','core')),skin=hold('s',fresh('core','skin')),hsi=hold('i',fresh('core','hsi')),
         quality=hold('q',fresh('core','quality')),spd=hold('v',fresh('trainer','speed'));
@@ -1514,34 +1584,39 @@ function tick(){
   }else if(S.mode!=='free'){S.mode='free';S.lastErg=null;setGrade(S.grade)}
   if(newSec&&t%60===0)save();
  }
- render();
+ paintTick();
+}
+function paintTick(){
+ const t=performance.now();
+ if(S.lastPaint==null||t-S.lastPaint>=500){S.lastPaint=t;render()}
 }
 setInterval(tick,200);
-function hold(k,v){const n=Date.now();if(v!=null){S.hd[k]={v,t:n};return v}const h=S.hd[k];return h&&n-h.t<=10000?h.v:null}
+function hold(k,v){if(v!=null)S.hd[k]={v,t:Date.now()};return v??null}
 
 /* ---------- Øktkontroll ---------- */
-function save(){try{localStorage.setItem('sess',JSON.stringify({log:S.log,el:S.el,realEl:S.realEl,scale:S.scale,iv:S.iv,hrmax:S.hrmax,off:S.off,laps:S.laps,lapSeq:S.lapSeq,kind:S.kind,hrW:S.hrW,hrPhase:S.hrPhase,hrLastAdj:S.hrLastAdj,hrW0:S.hrW0,warmW:S.warmW,coolT0:S.coolT0,sessFtp:S.sessFtp}))}catch(e){}}
+let saveWarned=false;
+function save(){try{localStorage.setItem('sess',JSON.stringify({log:S.log,el:S.el,clockMs:S.clockMs,realEl:S.realEl,lap:S.lap,erg:S.erg,fixW:S.fixW,grade:S.grade,post:S.post,scale:S.scale,iv:S.iv,hrmax:S.hrmax,off:S.off,laps:S.laps,lapSeq:S.lapSeq,kind:S.kind,hrW:S.hrW,hrPhase:S.hrPhase,hrLastAdj:S.hrLastAdj,hrW0:S.hrW0,warmW:S.warmW,coolT0:S.coolT0,sessFtp:S.sessFtp}));saveWarned=false}catch(e){if(!saveWarned){saveWarned=true;toast('Kunne ikke lagre økten lokalt.',true)}}}
 function start(){
  if(S.state==='idle'||S.state==='done'){
-  S.log=[];S.el=0;S.lastT=-1;S.startTime=null;S.off=0;S.pb=[];S.wb=[];S.hrmax=0;S.lap=null;S.lapSeq=0;
-  S.prev=null;S.settleUntil=0;S.lastErg=null;S.mode=null;S.wasFree=undefined;S.ergSaved=null;S.laps=[];S.hd={};S.freeLap=0;S.grade=0;S.realEl=0;S.sessFtp=S.ftp;accReset();Object.keys(D).forEach(k=>{D[k].bat0=D[k].bat});S.hrPhase=null;S.hrb=[];S.hrT=null;S.hr30=null;
+  S.log=[];S.el=0;S.clockMs=0;S.lastT=-1;S.startTime=null;S.off=0;S.pb=[];S.wb=[];S.hrmax=0;S.lap=null;S.lapSeq=0;
+  S.prev=null;S.settleUntil=0;S.lastErg=null;S.mode=null;S.wasFree=undefined;S.ergSaved=null;S.laps=[];S.hd={};S.freeLap=0;S.grade=0;S.realEl=0;S.sessFtp=S.ftp;accReset();Object.keys(D).forEach(k=>{D[k].bat0=D[k].bat});S.hrPhase=null;S.hrb=[];S.hrT=null;S.hr30=null;S.hrMissingWarned=false;
   try{localStorage.removeItem('sess')}catch(e){}
   $('sumdlg').hidden=true;S.post=false;
   S.armed=!!(D.trainer.ok||D.power.ok);
  }
  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
- S.state='running';S.lastNow=null;
- S.startTime=Date.now()-(S.el*1000);
+ S.state='running';S.clockMs??=S.el*1000;S.clockLast=performance.now();S.clockWall=Date.now();
+ S.wb=[];S.wSource=null;
  if(!S.lap)lapStart(S.freeLap||0);
  lock();ui();
  if(S.armed)toast('Venter på første tråkk …');
 }
 function newSession(){
- Object.assign(S,{state:'idle',post:false,armed:false,sessFtp:null,acc:null,hrW:null,warmW:null,hrPhase:null,hrb:[],hrT:null,hr30:null,log:[],el:0,lastT:-1,startTime:null,laps:[],lap:null,lapSeq:0,hrmax:0,off:0,pb:[],wb:[],hd:{},mode:null,lastErg:null,wasFree:undefined,ergSaved:null,tgt:null,i:-1,freeLap:0,grade:0,realEl:0});
+ Object.assign(S,{state:'idle',clockMs:0,clockLast:null,wSource:null,post:false,armed:false,sessFtp:null,acc:null,hrW:null,warmW:null,hrPhase:null,hrb:[],hrT:null,hr30:null,log:[],el:0,lastT:-1,startTime:null,laps:[],lap:null,lapSeq:0,hrmax:0,off:0,pb:[],wb:[],hd:{},mode:null,lastErg:null,wasFree:undefined,ergSaved:null,tgt:null,i:-1,freeLap:0,grade:0,realEl:0});
  cpWrite([0x08,0x01]);unlock();try{localStorage.removeItem('sess')}catch(e){}
  $('sumdlg').hidden=true;ui();render();
 }
-function pause(){S.state='paused';S.mode=null;setErg(50);save();ui()}
+function pause(){S.state='paused';S.clockLast=null;S.mode=null;S.wb=[];setErg(50);save();ui()}
 function finish(){
  if(S.state==='idle')return;
  S.state='done';S.armed=false;closeLap();cpWrite([0x08,0x01]);S.lastErg=null;S.mode=null;unlock();save();
@@ -1575,7 +1650,7 @@ $('bSkip').onclick=async()=>{
   const b=S.blocks[S.iv[i].b],sec=Math.round(b.e-S.el);
   if(sec<=0)return;
   if(!(await uiConfirm(`Hopp over resten av dette intervallet (${fmt(sec)} igjen)? Trykk N igjen for ja, Esc for nei.`,1)))return;
-  S.el=b.e;S.startTime=Date.now()-(S.el*1000);
+  S.el=b.e;S.clockMs=S.el*1000;S.clockLast=S.state==='running'?performance.now():null;
   closeLap();S.lapSeq++;
   const nx=S.iv.findIndex(x=>S.el>=x.s&&S.el<x.s+x.d);
   lapStart(nx>=0?S.iv[nx].b:(S.freeLap||0));
@@ -1676,9 +1751,9 @@ function zoneIdx(pct){for(let i=zcol.length-1;i>=1;i--)if(pct>=zcol[i])return i;
 <script>
 /* ---------- Visning ---------- */
 const $3=id=>document.getElementById(id);
-const fm=(v,d=0)=>v==null?(d?'0.0':'0'):v.toFixed(d);
+const fm=(v,d=0)=>v==null?'–':v.toFixed(d);
 function render(){
- if(document.body.classList.contains('analysis-open')&&Date.now()-(S.anLast||0)>=900){S.anLast=Date.now();renderAnalysis();}
+ if(document.body.classList.contains('analysis-open')&&Date.now()-(S.anLast||0)>=5000){S.anLast=Date.now();renderAnalysis();}
  const w3=avg(S.wb),hr=fresh('hr','hr'),cad=fresh('power','cad')??fresh('trainer','cad'),
        core=fresh('core','core'),skin=fresh('core','skin'),spd=fresh('trainer','speed');
 
@@ -1691,9 +1766,9 @@ function render(){
  if(Math.abs(S.off)>5)$3('tgtl').innerHTML+=` <span class="offchip" title="ERG-autokorreksjon. Trykk for å nullstille.">${S.off>0?'+':''}${Math.round(S.off)} W</span>`;
  {const bs=curO?S.blocks[curO.b].s:0,settled=(curO?S.el-bs:S.realEl)>=5,d=w3!=null&&stepW&&settled&&S.state==='running'?Math.abs(w3-stepW)/stepW:null;
   $3('tgtl').style.color=d==null?'':d<.05?'var(--ok)':d<.1?'var(--warn)':'var(--bad)';$3('tgtl').title=d==null?'':`Avvik fra mål: ${(d*100).toFixed(0)}%`}
- const on=S.state==='running'?S.mode==='erg':S.erg;
+ const on=S.state==='running'?S.mode==='erg'&&D.trainer.ok&&S.lastErg!=null:S.erg;
  $3('wt').className='t '+((on?'ergon':'ergoff')+(Date.now()-(S.hd.pw?.t||0)>8000&&w3==null?' stale':''));
- $3('wtl').textContent='Watt · 5 s snitt';$3('wchip').textContent=on?'ERG på':'Fri giring';$3('wchip').className='chip '+(on?'on':'off');
+ $3('wtl').textContent='Watt · 5 s snitt'+(S.wSource==='power'?' · wattmåler':S.wSource==='trainer'?' · trener':'');$3('wchip').textContent=on?'ERG på':S.state==='running'&&S.erg&&S.mode==='erg'?'ERG venter':'Fri giring';$3('wchip').className='chip '+(on?'on':'off');
  const zc=curO&&!curO.free?zoneIdx(curPc*S.scale/100):null;
  [...$3('wz').children].forEach((el,i)=>el.className=i===zc?'lit':'');
 
@@ -1729,12 +1804,15 @@ function render(){
 
  const rw=(n,sec,w,h,c,mx,hr20,ef,cls)=>`<div class="lr ${cls||''}"><span>${n}</span><span>${fmt(sec)}</span><span>${fm(w)}</span><span>${fm(h)}</span><span>${fm(c)}</span><span>${mx||'0'}</span><span>${fm(hr20)}</span><span>${fm(ef,2)}</span></div>`;
  let html='';
- if(L){const extra=lapMetrics(S.log,L.startReal,S.realEl);html+=rw('→',S.realEl-L.startReal,m('w'),m('h'),m('c'),L.mx,extra.hr20,extra.ef,'cur')}
+ if(L){
+  if(!L.metrics||S.realEl-L.metricsAt>=5||S.state!=='running'){
+   L.metrics=lapMetrics(S.log.slice(L.logStart??0),L.startReal,S.realEl);L.metricsAt=S.realEl;
+  }
+  const extra=L.metrics;html+=rw('→',S.realEl-L.startReal,m('w'),m('h'),m('c'),L.mx,extra.hr20,extra.ef,'cur')}
  for(let i=S.laps.length-1;i>=0;i--){const l=S.laps[i];html+=rw(i+1,l.sec,l.w,l.h,l.c,l.mx,l.hr20,l.ef)}
  if(S.log.length){
-  const allW=S.log.map(x=>x.w).filter(x=>x!=null),allH=S.log.map(x=>x.hr).filter(x=>x!=null);
-  const totW=allW.length?avg(allW):null,totH=allH.length?avg(allH):null;
-  const kj=allW.length?Math.round(allW.reduce((a,b)=>a+b,0)/1000):null;
+  const a=S.acc,totW=a?.wN?a.j/a.wN:null,totH=a?.hrN?a.hrS/a.hrN:null;
+  const kj=a?.wN?Math.round(a.j/1000):null;
   html+=`<div class="lr tot"><span>Tot</span><span>${fmt(S.realEl)}</span><span>${fm(totW)}</span><span>${fm(totH)}</span><span></span><span>${kj!=null?kj+' kJ':''}</span><span></span><span></span></div>`;
  }
  $3('lrows').innerHTML=html||'<div class="empty">Ingen runder ennå – trykk «Runde» for å markere</div>';
@@ -1770,6 +1848,37 @@ function sensorInfo(){
 }
 const hexA=(h,a)=>{const n=parseInt(h.slice(1),16);return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`};
 function rrTop(g,x,y,w,h,r){r=Math.min(r,w/2,h);g.beginPath();g.moveTo(x,y+h);g.lineTo(x,y+r);g.quadraticCurveTo(x,y,x+r,y);g.lineTo(x+w-r,y);g.quadraticCurveTo(x+w,y,x+w,y+r);g.lineTo(x+w,y+h);g.closePath()}
+let plotCache=null;
+function visiblePlotLog(start,end,width){
+ const r=S.log,n=r.length,cap=Math.max(100,Math.round(width));
+ if(plotCache&&plotCache.log===r&&plotCache.n===n&&plotCache.start===start&&plotCache.end===end&&plotCache.cap===cap)return plotCache.rows;
+ let lo=0,hi=n;
+ while(lo<hi){const m=(lo+hi)>>1;if(r[m].e<start)lo=m+1;else hi=m}
+ const rows=[];let bucket=-1,indices=[];
+ const flush=()=>{
+  indices.sort((a,b)=>a-b);
+  for(const i of [...new Set(indices)])rows.push(r[i]);
+  indices=[];
+ };
+ let first=-1,last=-1,minW=-1,maxW=-1,minH=-1,maxH=-1,missingW=-1,missingH=-1;
+ const finish=()=>{
+  if(first<0)return;
+  indices.push(first,last,minW,maxW,minH,maxH,missingW,missingH);
+  indices=indices.filter(i=>i>=0);flush();
+ };
+ for(let i=lo;i<n&&r[i].e<=start+end;i++){
+  const x=r[i],b=Math.floor((x.e-start)/Math.max(1,end)*cap);
+  if(b!==bucket){
+   finish();bucket=b;first=i;minW=maxW=minH=maxH=missingW=missingH=-1;
+  }
+  last=i;
+  if(x.w==null){if(missingW<0)missingW=i}
+  else{if(minW<0||x.w<r[minW].w)minW=i;if(maxW<0||x.w>r[maxW].w)maxW=i}
+  if(x.hr==null){if(missingH<0)missingH=i}
+  else{if(minH<0||x.hr<r[minH].hr)minH=i;if(maxH<0||x.hr>r[maxH].hr)maxH=i}
+ }
+ finish();plotCache={log:r,n,start,end,cap,rows};return rows;
+}
 function draw(){
  sensorInfo();
  $('legend').hidden=!(S.kind==='workout'&&S.iv.length);
@@ -1813,7 +1922,8 @@ function draw(){
 
  /* pulsakse og puls-kurve */
  g.fillStyle='#AD5358';for(let h=80;h<=hHi;h+=20)g.fillText(h,W-padR+6,yH(h)+3);
- const hrPath=()=>{g.beginPath();let on=false;S.log.forEach(r=>{if(r.hr==null||r.e<vs)return;const x=padL+(r.e-vs)/T*plotW,y=yH(r.hr);on?g.lineTo(x,y):g.moveTo(x,y);on=true})};
+ const visible=visiblePlotLog(vs,T,plotW);
+ const hrPath=()=>{g.beginPath();let on=false;visible.forEach(r=>{if(r.hr==null){on=false;return}const x=padL+(r.e-vs)/T*plotW,y=yH(r.hr);on?g.lineTo(x,y):g.moveTo(x,y);on=true})};
  g.lineJoin='round';hrPath();g.strokeStyle='rgba(0,0,0,.75)';g.lineWidth=3;g.stroke();
  hrPath();g.strokeStyle='#AD5358';g.lineWidth=2;g.stroke();
 
@@ -1824,7 +1934,7 @@ function draw(){
  if(S.post){const xt=Math.max(padL,padL+(S.total-vs)/T*plotW),xe=padL+(S.el-vs)/T*plotW;if(xe>xt){g.fillStyle='rgba(25,208,232,.18)';g.fillRect(xt,yW(S.fixW),xe-xt,padT+plotH-yW(S.fixW))}}
  /* effektkurve */
  g.strokeStyle='#ffffff';g.lineWidth=1;g.beginPath();let st=false;
- S.log.forEach(r=>{if(r.w==null||r.e<vs)return;const x=padL+(r.e-vs)/T*plotW,y=yW(r.w);st?g.lineTo(x,y):g.moveTo(x,y);st=true});
+ visible.forEach(r=>{if(r.w==null){st=false;return}const x=padL+(r.e-vs)/T*plotW,y=yW(r.w);st?g.lineTo(x,y):g.moveTo(x,y);st=true});
  g.stroke();
  
  /* tidsmarkør: Electric Cyan gnist */
@@ -2097,7 +2207,14 @@ function hcSave(){$('hrCap').value=HC.cap;try{localStorage.setItem('hrcfg',JSON.
 function hrTick(newSec,hr){
  const lo=S.ftp*HC.lo/100,hi=S.ftp*HC.hi/100,re=S.realEl,w0=S.ftp*HC.wp/100;
  if(S.hrPhase==null){S.warmW=S.warmW??w0;S.hrW=S.hrW??clamp(S.warmW,lo,hi);S.hrW0=S.hrW;S.hrPhase=HC.warm>0?'warm':'reg';S.hrLastAdj=re}
- if(newSec)S.hrb=[...S.hrb,hr].slice(-30);
+ if(newSec){
+  if(hr==null)S.hrb=[];
+  else S.hrb=[...S.hrb,hr].slice(-30);
+ }
+ if(S.hrPhase==='reg'&&HC.mode==='auto'&&hr==null&&!S.hrMissingWarned){
+  S.hrMissingWarned=true;toast('Pulssignal mangler. Wattmålet holdes til målingen kommer tilbake.',true);
+ }
+ if(hr!=null)S.hrMissingWarned=false;
  if(S.hrPhase==='warm'&&re>=HC.warm*60){S.hrPhase='reg';S.hrLastAdj=re;S.hrW=clamp(S.warmW,lo,hi);S.hrW0=S.hrW;closeLap();S.lapSeq++;lapStart(S.freeLap||0)}
  if(S.hrPhase==='cool'&&re-S.coolT0>=HC.cool*60){finish();return true}
  const hs=S.hrb.filter(x=>x!=null);S.hr30=hs.length>=15?avg(hs):null;
@@ -2498,11 +2615,25 @@ document.addEventListener('keydown',e=>{
 });
 /* ---------- Gjenopprett økt ---------- */
 function doRestore(r){
- Object.assign(S,{log:r.log,el:r.el,realEl:r.realEl??r.log.length,scale:r.scale,hrmax:r.hrmax,off:r.off,laps:r.laps||[],lapSeq:r.lapSeq||0,state:'paused'});
+ Object.assign(S,{log:r.log,el:r.el,clockMs:r.clockMs??r.el*1000,clockLast:null,realEl:r.realEl??r.log.length,scale:r.scale,hrmax:r.hrmax,off:r.off,laps:r.laps||[],lapSeq:r.lapSeq||0,state:'paused',armed:false,post:!!r.post});
+ S.lastT=r.log.length?r.log[r.log.length-1].e:-1;S.wb=[];S.wSource=null;S.hd={};S.mode=null;S.lastErg=null;
  accReset();S.log.forEach(accAdd);
  if(r.sessFtp){S.sessFtp=r.sessFtp;S.ftp=r.sessFtp;$('ftp').value=S.ftp}
  setKind(r.kind||(r.iv&&r.iv.length?'workout':'free'));Object.assign(S,{hrW:r.hrW??null,hrPhase:r.hrPhase??null,hrLastAdj:Number.isFinite(r.hrLastAdj)?r.hrLastAdj:S.realEl,hrW0:r.hrW0,warmW:r.warmW,coolT0:r.coolT0});
  if(r.iv&&r.iv.length){setWorkout(r.iv);S.i=S.iv.findIndex(x=>S.el>=x.s&&x.el<x.s+x.d)}
+ if(typeof r.erg==='boolean')setErgBtn(r.erg);
+ if(Number.isFinite(r.fixW))S.fixW=r.fixW;
+ if(Number.isFinite(r.grade))S.grade=r.grade;
+ if(r.lap&&r.lap.s){S.lap=r.lap;delete S.lap.metrics;delete S.lap.metricsAt}
+ else{
+  const i=r.log.findIndex(x=>x.lap===S.lapSeq+1),first=i>=0?r.log[i]:null;
+  const current=S.iv.find(x=>S.el>=x.s&&S.el<x.s+x.d);
+  S.lap={b:current?.b??0,startEl:first?.e??S.el,startReal:first?.realEl??S.realEl,logStart:i>=0?i:r.log.length,s:{w:[0,0],h:[0,0],c:[0,0]},mx:0};
+  for(const x of r.log.slice(S.lap.logStart)){
+   for(const [k,v] of [['w',x.w],['h',x.hr],['c',x.cad]])if(v!=null){S.lap.s[k][0]+=v;S.lap.s[k][1]++}
+   if(x.hr!=null)S.lap.mx=Math.max(S.lap.mx,x.hr);
+  }
+ }
  $3('scl').textContent=S.scale+'%';toast('Økt gjenopprettet – trykk Fortsett');ui();render();
 }
 try{

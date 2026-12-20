@@ -805,10 +805,8 @@ const PM_STEP_W=3;
 const PM_DEADBAND_W=1;
 const PM_MAX_PCT=15;
 const CURVE_SMOOTH_S=10;
-const HR_AIM_FRAC=.6;
-const HR_UP_TOL=1;
-const HR_DOWN_TOL=1;
 const HR_ADJ_INTERVAL_S=10;
+const HR_PROTECT_INTERVAL_S=5;
 const HR_PROJ_LIMIT=4;
 const PM_MIN_STEP_S=60;
 
@@ -1573,15 +1571,27 @@ function tick(){
    }
   }
   if(S.kind==='hr'&&hrTick(newSec,hr))return;
+  if(newSec&&S.kind==='hr'){
+   const x=S.log[S.log.length-1];
+   Object.assign(x,{hrLow:HC.cap-HC.band,hrAim:HC.cap-HC.band/2,hrAction:S.hrAction??0,
+    hrPred:S.hrProj,hrMinW:S.ftp*HC.lo/100,hrMaxW:S.ftp*HC.hi/100});
+  }
   if(S.erg&&S.tgt!=null){
    const stepLen=o?S.blocks[o.b].e-S.blocks[o.b].s:Infinity;
    if(newSec&&t>0&&t%PM_EVERY_S===0&&stepLen>=PM_MIN_STEP_S&&S.pb.length===PM_WINDOW_S&&S.pb.filter(x=>x!=null).length>=PM_WINDOW_S*.75){
     const a=avg(S.pb),e=S.tgt-a,mx=PM_MAX_PCT/100*S.tgt;
     if(a>20&&Math.abs(e)>PM_DEADBAND_W)S.off=clamp(S.off+clamp(e*.5,-PM_STEP_W,PM_STEP_W),-mx,mx);
    }
+   if(S.kind==='hr'&&S.hrPhase==='reg'){
+    const lo=S.ftp*HC.lo/100,hi=S.ftp*HC.hi/100;
+    S.off=clamp(S.tgt+S.off,lo,hi)-S.tgt;
+   }
    setErg(S.tgt+S.off);
    S.mode='erg';
   }else if(S.mode!=='free'){S.mode='free';S.lastErg=null;setGrade(S.grade)}
+  if(newSec&&S.kind==='hr'){
+   const x=S.log[S.log.length-1];x.tgt=S.tgt;x.set=S.erg&&S.tgt!=null?S.tgt+S.off:null;
+  }
   if(newSec&&t%60===0)save();
  }
  paintTick();
@@ -1599,7 +1609,7 @@ function save(){try{localStorage.setItem('sess',JSON.stringify({log:S.log,el:S.e
 function start(){
  if(S.state==='idle'||S.state==='done'){
   S.log=[];S.el=0;S.clockMs=0;S.lastT=-1;S.startTime=null;S.off=0;S.pb=[];S.wb=[];S.hrmax=0;S.lap=null;S.lapSeq=0;
-  S.prev=null;S.settleUntil=0;S.lastErg=null;S.mode=null;S.wasFree=undefined;S.ergSaved=null;S.laps=[];S.hd={};S.freeLap=0;S.grade=0;S.realEl=0;S.sessFtp=S.ftp;accReset();Object.keys(D).forEach(k=>{D[k].bat0=D[k].bat});S.hrPhase=null;S.hrb=[];S.hrT=null;S.hr30=null;S.hrMissingWarned=false;
+  S.prev=null;S.settleUntil=0;S.lastErg=null;S.mode=null;S.wasFree=undefined;S.ergSaved=null;S.laps=[];S.hd={};S.freeLap=0;S.grade=0;S.realEl=0;S.sessFtp=S.ftp;accReset();Object.keys(D).forEach(k=>{D[k].bat0=D[k].bat});S.hrPhase=null;S.hrb=[];S.hrT=null;S.hr30=null;S.hrFast=null;S.hrProj=null;S.hrAction=0;S.hrMissingWarned=false;
   try{localStorage.removeItem('sess')}catch(e){}
   $('sumdlg').hidden=true;S.post=false;
   S.armed=!!(D.trainer.ok||D.power.ok);
@@ -2072,6 +2082,12 @@ function buildFit(r){
  desc(20,'target_power','u16','W',20,null);
  desc(21,'erg_setpoint','u16','W',20,null);
  desc(22,'hr_cap','u8','bpm',20,null);
+ desc(23,'hr_band_low','u8','bpm',20,null);
+ desc(24,'hr_band_target','f32','bpm',20,null);
+ desc(25,'hr_control_action','u8','code',20,null);
+ desc(26,'hr_min_power','u16','W',20,null);
+ desc(27,'hr_max_power','u16','W',20,null);
+ desc(28,'hr_prediction','f32','bpm',20,null);
  desc(1,'avg_core_temperature','f32','C',19,158);
  desc(2,'max_core_temperature','f32','C',19,160);
  desc(3,'min_core_temperature','f32','C',19,159);
@@ -2113,7 +2129,7 @@ function buildFit(r){
    [6,'u16',speed==null?null:Math.round(speed*1000)],[7,'u16',x.w==null?null:Math.max(0,Math.round(x.w))],
    [29,'u32',Math.round(workAt.get(x))],[73,'u32',speed==null?null:Math.round(speed*1000)]];
   if(gps){const q=profilePos?profilePos(i):pos(distAt.get(x));if(!firstPos)firstPos=q;lastPos=q;f.push([0,'s32',q[0]],[1,'s32',q[1]])}
-  const dv=[[0,'f32',x.core],[10,'f32',x.skin],[19,'u8',x.quality],[95,'f32',x.hsi],[81,'f32',x.core],[82,'f32',x.skin],[20,'u16',R(x.tgt)],[21,'u16',R(x.set)],[22,'u8',R(x.cap)]];
+  const dv=[[0,'f32',x.core],[10,'f32',x.skin],[19,'u8',x.quality],[95,'f32',x.hsi],[81,'f32',x.core],[82,'f32',x.skin],[20,'u16',R(x.tgt)],[21,'u16',R(x.set)],[22,'u8',R(x.cap)],[23,'u8',R(x.hrLow)],[24,'f32',x.hrAim],[25,'u8',x.hrAction],[26,'u16',R(x.hrMinW)],[27,'u16',R(x.hrMaxW)],[28,'f32',x.hrPred]];
   M(4,20,f,dv);
  });
  laps.forEach((l,li)=>{
@@ -2197,9 +2213,9 @@ $3('bCsv').onclick=()=>{
   const speed=x.spd==null?null:x.spd/3.6;
   if(speed!=null)dist+=speed*dt;
   return [((x.ts-r[0].ts)/1000).toFixed(3),v(x.w),v(x.hr),v(x.cad),speed==null?'':speed.toFixed(3),dist.toFixed(2),
-   v(x.core,2),v(x.skin,2),v(x.hsi,2),v(x.quality),v(x.tgt),v(x.set),v(x.cap)].join(',');
+   v(x.core,2),v(x.skin,2),v(x.hsi,2),v(x.quality),v(x.tgt),v(x.set),v(x.cap),v(x.hrLow),v(x.hrAim,1),v(x.hrAction),v(x.hrMinW),v(x.hrMaxW),v(x.hrPred,1)].join(',');
  });
- dl(stamp()+'_streams.csv','time,watts,heartrate,cadence,velocity_smooth,distance,core_temperature,skin_temperature,heat_strain_index,core_data_quality,target_watts,erg_setpoint,hr_cap\n'+rows.join('\n'),'text/csv');
+ dl(stamp()+'_streams.csv','time,watts,heartrate,cadence,velocity_smooth,distance,core_temperature,skin_temperature,heat_strain_index,core_data_quality,target_watts,erg_setpoint,hr_cap,hr_band_low,hr_band_target,hr_control_action,hr_min_power,hr_max_power,hr_prediction\n'+rows.join('\n'),'text/csv');
 };
 
 /* ---------- Moduser: fri tur / treningsøkt / puls-ERG ---------- */
@@ -2210,6 +2226,7 @@ function hrTick(newSec,hr){
  if(newSec){
   if(hr==null)S.hrb=[];
   else S.hrb=[...S.hrb,hr].slice(-30);
+  S.hrAction=0;
  }
  if(S.hrPhase==='reg'&&HC.mode==='auto'&&hr==null&&!S.hrMissingWarned){
   S.hrMissingWarned=true;toast('Pulssignal mangler. Wattmålet holdes til målingen kommer tilbake.',true);
@@ -2217,31 +2234,41 @@ function hrTick(newSec,hr){
  if(hr!=null)S.hrMissingWarned=false;
  if(S.hrPhase==='warm'&&re>=HC.warm*60){S.hrPhase='reg';S.hrLastAdj=re;S.hrW=clamp(S.warmW,lo,hi);S.hrW0=S.hrW;closeLap();S.lapSeq++;lapStart(S.freeLap||0)}
  if(S.hrPhase==='cool'&&re-S.coolT0>=HC.cool*60){finish();return true}
- const hs=S.hrb.filter(x=>x!=null);S.hr30=hs.length>=15?avg(hs):null;
- S.hrProj=null;
- let hrTrend=0;
- if(S.hrb.length>=20&&S.hr30!=null){
-  const recent=avg(S.hrb.slice(-10)),prior=avg(S.hrb.slice(-20,-10));
-  if(recent!=null&&prior!=null){
-   hrTrend=(recent-prior)/10;
-   S.hrProj=recent+clamp(hrTrend*10,-HR_PROJ_LIMIT,HR_PROJ_LIMIT);
+ S.hr30=S.hrb.length>=15?avg(S.hrb):null;
+ const fast=S.hrb.length>=5?avg(S.hrb.slice(-8)):null;
+ const recent=S.hrb.length>=20?avg(S.hrb.slice(-10)):null;
+ const prior=S.hrb.length>=20?avg(S.hrb.slice(-20,-10)):null;
+ const trend=recent!=null&&prior!=null?(recent-prior)/10:0;
+ S.hrFast=fast;
+ S.hrProj=recent!=null?recent+clamp(trend*10,-HR_PROJ_LIMIT,HR_PROJ_LIMIT):null;
+ if(S.hrPhase==='reg'&&newSec&&HC.mode==='auto'&&hr!=null&&fast!=null){
+  const bottom=HC.cap-HC.band,aim=(bottom+HC.cap)/2,dead=Math.min(1,HC.band/4);
+  const last5=avg(S.hrb.slice(-5)),elapsed=re-(S.hrLastAdj??re);
+  let delta=0;
+  if(last5>=HC.cap+1&&elapsed>=HR_PROTECT_INTERVAL_S){
+   delta=-clamp(Math.round(3+(last5-HC.cap)*2),3,8);
+  }else if(elapsed>=HR_ADJ_INTERVAL_S){
+   if(fast>aim+dead){
+    delta=-clamp(Math.round(fast-aim),1,4);
+   }else if(fast<aim-dead){
+    // Use the forecast to limit increases as the upper edge approaches.
+    const nearTop=S.hrProj!=null&&S.hrProj>=HC.cap-.5&&trend>0;
+    if(!nearTop){
+     const step=clamp(Math.round((aim-fast)*.8),1,4);
+     delta=trend>.12?1:step;
+    }
+   }else if(S.hrProj!=null&&S.hrProj>=HC.cap-.5&&trend>.12){
+    delta=-1;
+   }
   }
- }
- if(S.hrPhase==='reg'&&newSec&&HC.mode==='auto'&&S.hrProj!=null&&re-S.hrLastAdj>=HR_ADJ_INTERVAL_S){
-  const top=HC.cap,aim=HC.cap-HC.band*HR_AIM_FRAC,p=S.hrProj;
-  if(p>=top-HR_DOWN_TOL){
-   const excess=Math.max(0,p-top);
-   const step=p>=top?clamp(Math.round(3+excess*2),3,10):clamp(Math.round(2+hrTrend*12),2,5);
-   S.hrW-=step;
-   S.hrLastAdj=re;
-  }else if(p<aim-HR_UP_TOL&&hrTrend<=.05){
-   S.hrW+=clamp(Math.round((aim-p)*.7),1,3);
-   S.hrLastAdj=re;
-  }else if(p>=aim-HR_UP_TOL&&hrTrend>.12){
-   S.hrW-=2;
-   S.hrLastAdj=re;
-  }
- }
+  // Action codes in FIT and CSV: 0 hold, 1 increase, 2 decrease, 3 upper limit, 4 lower limit, 5 missing pulse.
+  if(delta!==0){
+   const next=clamp(S.hrW+delta,lo,hi);
+   S.hrAction=next>S.hrW?1:next<S.hrW?2:delta>0?3:4;
+   S.hrW=next;S.hrLastAdj=re;
+  }else if(fast<bottom&&S.hrW>=hi-.5)S.hrAction=3;
+  else if(fast>HC.cap&&S.hrW<=lo+.5)S.hrAction=4;
+ }else if(newSec&&S.hrPhase==='reg'&&HC.mode==='auto'&&hr==null)S.hrAction=5;
  S.hrW=clamp(S.hrW,lo,hi);
  S.hrT=S.hrPhase==='warm'?S.warmW:S.hrPhase==='cool'?S.ftp*HC.lo*.85/100:S.hrW;
  S.tgt=S.hrT;return false;
@@ -2258,11 +2285,13 @@ function hrUi(){
  else if(S.hrPhase==='cool')m=`Nedkjøring · ${fmt(HC.cool*60-(S.realEl-S.coolT0))} igjen · ${W} W`;
  else{
   const tr=S.hrW0!=null?Math.round(S.hrW-S.hrW0):0,trs=(tr>0?'+':'')+tr+' W mot start',auto=HC.mode==='auto';
-  if(HC.mode==='off')m=`Regulator av · holder ${W} W`;
-  else if(h30==null)m=`Venter på pulsmåling · holder ${W} W`;
-  else if(pv>HC.cap+HR_DOWN_TOL)m=auto?`Puls ${h30>HC.cap?'over tak':'på vei over tak'} (${Math.round(h30)}) · senker watt · ${W} W (${trs})`:`Varsel: puls over tak (${Math.round(h30)}) · holder ${W} W`;
-  else if(pv<HC.cap-HC.band*HR_AIM_FRAC-HR_UP_TOL)m=auto?(S.hrW>=hi-.5?`På taket (${W} W) · puls under bånd`:`Puls ${pv<cl?'under bånd':'lavt i båndet'} · øker watt · ${W} W (${trs})`):`Puls ${pv<cl?'under bånd':'lavt i båndet'} · holder ${W} W`;
-  else m=`Puls i bånd · holder ${W} W (${trs})`;
+  const measured=S.hrFast??h30;
+  if(!auto)m=HC.mode==='off'?`Regulator av · holder ${W} W`:`Manuelt mål · ${W} W`;
+  else if(fresh('hr','hr')==null)m=`Pulssignal mangler · holder ${W} W`;
+  else if(measured==null)m=`Samler pulsmålinger · ${W} W`;
+  else if(S.hrW+(S.off||0)>=hi-.5&&measured<cl)m=`På wattgrensen · puls ${measured.toFixed(1)} bpm · ${W} W`;
+  else if(S.hrW<=lo+.5&&measured>HC.cap)m=`På nedre wattgrense · puls ${measured.toFixed(1)} bpm · ${W} W`;
+  else m=`Puls ${measured.toFixed(1)} bpm · mål ${cl}–${HC.cap} · ${W} W (${trs})`
  }
  $('hrstxt').textContent=m;
  const h=fresh('hr','hr');if(h!=null)$('hr').style.color=h>HC.cap+2?'var(--bad)':h>HC.cap?'var(--warn)':h>=cl?'var(--ok)':'var(--cyan)';

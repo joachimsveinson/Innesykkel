@@ -1593,7 +1593,10 @@ function tick(){
    }
    if(S.kind==='hr'&&S.hrPhase==='reg'){
     const lo=S.ftp*HC.lo/100,hi=S.ftp*HC.hi/100;
-    S.off=clamp(S.tgt+S.off,lo,hi)-S.tgt;
+    const requested=S.tgt+S.off;
+    S.off=clamp(requested,lo,hi)-S.tgt;
+    S.hrClip=requested<lo?'low':requested>hi?'high':null;
+    S.hrClipW=Math.round(S.tgt+S.off);
    }
    setErg(S.tgt+S.off);
    S.mode='erg';
@@ -1618,7 +1621,7 @@ function save(){try{localStorage.setItem('sess',JSON.stringify({log:S.log,el:S.e
 function start(){
  if(S.state==='idle'||S.state==='done'){
   S.log=[];S.el=0;S.clockMs=0;S.lastT=-1;S.startTime=null;S.off=0;S.pb=[];S.wb=[];S.hrmax=0;S.lap=null;S.lapSeq=0;
-  S.prev=null;S.settleUntil=0;S.lastErg=null;S.mode=null;S.wasFree=undefined;S.ergSaved=null;S.laps=[];S.hd={};S.freeLap=0;S.grade=0;S.realEl=0;S.sessFtp=S.ftp;accReset();Object.keys(D).forEach(k=>{D[k].bat0=D[k].bat});S.hrPhase=null;S.hrb=[];S.hrStamp=null;S.hrShadowQueue=[];S.hrShadowStats=null;S.hrShadowSampleAt=null;S.hrLastChange=null;S.hrMissingSince=null;S.hrT=null;S.hr30=null;S.hrFast=null;S.hrProj=null;S.hrAction=0;S.hrReason=0;S.hrDelta=0;S.hrMissingWarned=false;
+  S.prev=null;S.settleUntil=0;S.lastErg=null;S.mode=null;S.wasFree=undefined;S.ergSaved=null;S.laps=[];S.hd={};S.freeLap=0;S.grade=0;S.realEl=0;S.sessFtp=S.ftp;accReset();Object.keys(D).forEach(k=>{D[k].bat0=D[k].bat});S.hrPhase=null;S.hrb=[];S.hrStamp=null;S.hrOverCapCount=0;S.hrClip=null;S.hrClipW=null;S.hrShadowQueue=[];S.hrShadowStats=null;S.hrShadowSampleAt=null;S.hrLastChange=null;S.hrMissingSince=null;S.hrT=null;S.hr30=null;S.hrFast=null;S.hrProj=null;S.hrAction=0;S.hrReason=0;S.hrDelta=0;S.hrMissingWarned=false;
   try{localStorage.removeItem('sess')}catch(e){}
   $('sumdlg').hidden=true;S.post=false;
   S.armed=!!(D.trainer.ok||D.power.ok);
@@ -2253,10 +2256,17 @@ function hrTick(newSec,hr){
  if(S.hrPhase==null){S.warmW=S.warmW??w0;S.hrW=S.hrW??clamp(S.warmW,lo,hi);S.hrW0=S.hrW;S.hrPhase=HC.warm>0?'warm':'reg';S.hrLastAdj=re}
  if(newSec){
   S.hrAction=0;S.hrDelta=0;S.hrReason=0;
+  if(hr==null)S.hrOverCapCount=0;
   const stamp=D.hr.fieldTimes?.hr;
   if(hr!=null&&stamp!=null&&stamp!==S.hrStamp){
    const age=Math.max(0,(Date.now()-stamp)/1000);
-   S.hrb.push({t:re-age,hr});S.hrStamp=stamp;
+   S.hrStamp=stamp;
+   const accepted=S.hrb.slice(-5).map(x=>x.hr).sort((a,b)=>a-b);
+   const median=accepted.length?accepted[Math.floor(accepted.length/2)]:null;
+   if(median==null||Math.abs(hr-median)<=20){
+    S.hrb.push({t:re-age,hr});
+    S.hrOverCapCount=hr>=HC.cap+1?(S.hrOverCapCount||0)+1:0;
+   }
   }
   S.hrb=S.hrb.filter(x=>x.t>re-HR_HISTORY_S);
   S.hrShadow=hr!=null?hrRegression(S.hrb,re):null;
@@ -2304,7 +2314,7 @@ function hrTick(newSec,hr){
    const bottom=HC.cap-HC.band,aim=(bottom+HC.cap)/2,dead=Math.min(1,HC.band/4);
    const elapsed=re-(S.hrLastAdj??re);
    let delta=0,reason=0;
-   if(last5!=null&&last5>=HC.cap+1&&elapsed>=HR_PROTECT_INTERVAL_S){
+  if(last5!=null&&last5>=HC.cap+1&&(S.hrOverCapCount||0)>=2&&elapsed>=HR_PROTECT_INTERVAL_S){
     delta=-clamp(Math.round(3+(last5-HC.cap)*2),3,8);reason=3;
    }else if(elapsed>=HR_ADJ_INTERVAL_S){
     if(fast>aim+dead){
@@ -2345,7 +2355,8 @@ function hrUi(){
   const measured=S.hrFast,valid=fresh('hr','hr')!=null;
   const pulse=valid&&measured!=null?`Puls 8 s ${measured.toFixed(1)}`:'Puls utdatert eller samler målinger';
   const prediction=valid&&S.hrProj!=null?` · trendprognose ${S.hrProj.toFixed(1)}`:'';
-  m=`${pulse}${prediction} · mål ${cl}–${HC.cap} · ${W} W`;
+  const clipped=S.hrClip?` · klippet ${S.hrClipW} W (${S.hrClip==='high'?'øvre':'nedre'} grense)`:'';
+  m=`${pulse}${prediction} · mål ${cl}–${HC.cap} · ${W} W${clipped}`;
   if(S.state==='running'){
    const reason=HR_REASONS[S.hrReason??0]||'Holder wattmål';
    const last=S.hrLastChange,age=last?Math.max(0,Math.floor(S.realEl-last.at)):null;

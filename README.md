@@ -24,9 +24,10 @@ Appen er laget for personlig bruk. Treningsdata lagres lokalt, og du kan eksport
 Velg pulstak og båndbredde i innstillingene. Med tak på 125 bpm og bredde på 5 bpm blir målbåndet 120–125 bpm. I Auto-modus sikter regulatoren mot midten av båndet. Du kan også velge Varsel eller Av og styre wattmålet manuelt.
 
 - Oppvarming og nedkjøring kan konfigureres separat.
-- Vanlige wattjusteringer skjer tidligst hvert 10. sekund. Vernet kan redusere watt etter 5 sekunder når gjennomsnittet av fersk, målt puls ligger minst 1 bpm over taket.
+- Vanlige wattjusteringer skjer tidligst hvert 10. sekund. Vernet kan redusere watt etter 5 sekunder når gjennomsnittet av fersk puls ligger minst 1 bpm over taket, etter minst to påfølgende målinger over taket. Enkeltmålinger mer enn 20 bpm fra medianen av de siste fem godkjente målingene filtreres bort.
 - En kort trendprognose kan bremse økning eller støtte et lite kutt når målt puls støtter det. Wattgrensene i prosent av FTP begrenser det endelige ERG-settpunktet i reguleringsfasen.
 - Pulsdata beholdes i en tidsstemplet buffer på 60 sekunder. Utdatert puls stopper nye justeringer, og varselet kommer etter 10 sekunder uten puls.
+- I reguleringsfasen vises wattverdien som ble klippet mot valgt øvre eller nedre wattgrense.
 - Visningen viser puls, trendprognose, siste wattjustering og årsak. Den gule stiplede linjen i grafen viser prognosen på pulsaksen.
 
 En separat regresjonsprognose bruker opptil 45 sekunders data og anslår puls 30 sekunder fram. Den styrer ikke watten. Når det finnes nok data, viser appen gjennomsnittlig absolutt prognosefeil for regresjonen og en tilsvarende 30-sekundersberegning fra den korte trenden. Sammenligningen bruker senere målt puls og viser prognosekvalitet under den aktive regulatoren.

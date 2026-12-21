@@ -131,6 +131,8 @@ input:disabled{opacity:.45;cursor:not-allowed}
 
 .offchip{font-family:var(--font-mono);font-size:10px;color:var(--warn);cursor:pointer;border:1px dashed var(--warn);border-radius:var(--rad-pill);padding:1px 8px}
 .offchip:hover{background:rgba(184, 159, 93, 0.15)}
+#hrstxt,#hrcontrol{overflow-wrap:anywhere;min-width:0;max-width:100%}
+#hrcontrol,#hrshadow{color:var(--mut);font-size:11px;overflow-wrap:anywhere}
 #wt #hrstat{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:4px 0;padding:8px 12px;font-size:12px;font-family:var(--font-mono);line-height:1.35;border-left:2px solid var(--slate);border-radius:8px;background:rgba(0,0,0,0.45)}
 
 .ministats{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(2,minmax(0,1fr));gap:6px;flex:1;min-height:0;margin-top:6px}
@@ -549,7 +551,7 @@ body.analysis-open { overflow: hidden; }
    <div class="t" id="wt">
      <div class="th"><span class="wl"><span id="wtl">Watt · 5 s snitt</span><i class="chip off" id="wchip">Fri giring</i></span><em id="tgtl">Mål 0</em></div>
      <strong id="w3s">0</strong>
-     <div id="hrstat" hidden><span id="hrstxt"></span><button class="conn" id="hrToggle" style="min-width:0;min-height:30px;padding:2px 10px">⚙ Innstillinger</button></div>
+     <div id="hrstat" hidden><span id="hrstxt"></span><span id="hrcontrol" aria-live="off"></span><span id="hrshadow" aria-live="off"></span><button class="conn" id="hrToggle" style="min-width:0;min-height:30px;padding:2px 10px">⚙ Innstillinger</button></div>
      <div class="zonebar" id="wz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
    </div>
    <div class="t">
@@ -659,10 +661,12 @@ body.analysis-open { overflow: hidden; }
 </div>
 <aside id="steps" hidden aria-label="Steg i økten"><h2><span>Steg i økten</span><button class="big" id="stClose" style="font-size:12px;min-width:0;padding:4px 12px;min-height:32px">Lukk</button></h2><div id="stl"></div></aside>
 <div id="helpdlg" class="modal" hidden><div class="mbox"><b>Slik fungerer Puls-ERG</b><ol>
- <li><b>Oppvarming:</b> fast watt (standard 50 % av FTP). Juster med ±5 W hvis starten blir for hard. Regulatoren er av.</li>
- <li><b>Regulering:</b> Appen beregner forventet puls ca. 30 s fram og sikter litt under pulstaket. Når beregnet puls er mer enn 0,5 bpm over taket, senkes watten med 2–8 W, høyst hvert 30. s. Wattøkning følger fortsatt båndet.</li>
- <li><b>Wattområdet</b> (% av FTP) er harde grenser – watten går aldri utenfor, uansett puls.</li>
- <li><b>Regulator:</b> «Varsel» farger bare pulsen, «Av» holder watten. Du kan justere med ±5 W når som helst.</li></ol>
+ <li><b>Oppvarming:</b> Fast watt valgt i innstillingene. Du kan justere med ±5 W.</li>
+ <li><b>Regulering:</b> Auto sikter mot midten av pulsbåndet. Vanlige justeringer skjer tidligst hvert 10. sekund. Målt puls over taket kan utløse vern etter 5 sekunder. En trendprognose kan bremse økning eller gi et lite kutt når målt puls støtter det.</li>
+ <li><b>Signaltap:</b> Wattmålet holdes når pulsmålingen er utdatert. Varsel vises etter 10 sekunder uten puls. Korte hull bevarer historikken.</li>
+ <li><b>Wattområdet:</b> I reguleringsfasen begrenses ERG-settpunktet til valgt prosent av FTP, inkludert wattkorreksjonen.</li>
+ <li><b>Visning:</b> Pulsprognosen bruker kort trend. Regresjon for 30 sekunder fram logges separat til sammenligning og styrer ikke watten.</li>
+ <li><b>Regulator:</b> Auto regulerer mot båndet. Varsel og Av holder det manuelle wattmålet.</li></ol>
  <button class="big go" id="helpOk" style="font-size:13px;min-height:40px">Skjønner</button></div></div>
 
 <section id="analysisPage" aria-label="Treningsanalyse">
@@ -808,6 +812,10 @@ const CURVE_SMOOTH_S=10;
 const HR_ADJ_INTERVAL_S=10;
 const HR_PROTECT_INTERVAL_S=5;
 const HR_PROJ_LIMIT=4;
+const HR_HISTORY_S=60,HR_SHADOW_WINDOW_S=45,HR_SHADOW_AHEAD_S=30;
+const HR_MISSING_WARNING_S=10;
+const HR_REASONS=['Holder wattmål','Under målområdet','Målt puls høy','Vern ved målt puls over taket',
+ 'Prognose og målt puls stiger','Øvre wattgrense','Nedre wattgrense','Pulssignal utdatert','Samler pulsmålinger','Manuell eller fast watt'];
 const PM_MIN_STEP_S=60;
 
 const HC={cap:130,band:5,lo:56,hi:72,warm:10,wp:50,cool:0,mode:'auto'};
@@ -1574,11 +1582,12 @@ function tick(){
   if(newSec&&S.kind==='hr'){
    const x=S.log[S.log.length-1];
    Object.assign(x,{hrLow:HC.cap-HC.band,hrAim:HC.cap-HC.band/2,hrAction:S.hrAction??0,
-    hrPred:S.hrProj,hrMinW:S.ftp*HC.lo/100,hrMaxW:S.ftp*HC.hi/100});
+    hrPred:S.hrProj,hrShadow:S.hrShadow,hrBaseline30:S.hrBaseline30,hrReason:S.hrReason??0,hrDelta:S.hrDelta??0,
+    hrMinW:S.ftp*HC.lo/100,hrMaxW:S.ftp*HC.hi/100});
   }
   if(S.erg&&S.tgt!=null){
    const stepLen=o?S.blocks[o.b].e-S.blocks[o.b].s:Infinity;
-   if(newSec&&t>0&&t%PM_EVERY_S===0&&stepLen>=PM_MIN_STEP_S&&S.pb.length===PM_WINDOW_S&&S.pb.filter(x=>x!=null).length>=PM_WINDOW_S*.75){
+   if(newSec&&(S.kind!=='hr'||S.hrPhase!=='reg'||hr!=null)&&t>0&&t%PM_EVERY_S===0&&stepLen>=PM_MIN_STEP_S&&S.pb.length===PM_WINDOW_S&&S.pb.filter(x=>x!=null).length>=PM_WINDOW_S*.75){
     const a=avg(S.pb),e=S.tgt-a,mx=PM_MAX_PCT/100*S.tgt;
     if(a>20&&Math.abs(e)>PM_DEADBAND_W)S.off=clamp(S.off+clamp(e*.5,-PM_STEP_W,PM_STEP_W),-mx,mx);
    }
@@ -1605,16 +1614,17 @@ function hold(k,v){if(v!=null)S.hd[k]={v,t:Date.now()};return v??null}
 
 /* ---------- Øktkontroll ---------- */
 let saveWarned=false;
-function save(){try{localStorage.setItem('sess',JSON.stringify({log:S.log,el:S.el,clockMs:S.clockMs,realEl:S.realEl,lap:S.lap,erg:S.erg,fixW:S.fixW,grade:S.grade,post:S.post,scale:S.scale,iv:S.iv,hrmax:S.hrmax,off:S.off,laps:S.laps,lapSeq:S.lapSeq,kind:S.kind,hrW:S.hrW,hrPhase:S.hrPhase,hrLastAdj:S.hrLastAdj,hrW0:S.hrW0,warmW:S.warmW,coolT0:S.coolT0,sessFtp:S.sessFtp}));saveWarned=false}catch(e){if(!saveWarned){saveWarned=true;toast('Kunne ikke lagre økten lokalt.',true)}}}
+function save(){try{localStorage.setItem('sess',JSON.stringify({log:S.log,el:S.el,clockMs:S.clockMs,realEl:S.realEl,lap:S.lap,erg:S.erg,fixW:S.fixW,grade:S.grade,post:S.post,scale:S.scale,iv:S.iv,hrmax:S.hrmax,off:S.off,laps:S.laps,lapSeq:S.lapSeq,kind:S.kind,hrW:S.hrW,hrPhase:S.hrPhase,hrLastAdj:S.hrLastAdj,hrLastChange:S.hrLastChange,hrW0:S.hrW0,warmW:S.warmW,coolT0:S.coolT0,sessFtp:S.sessFtp}));saveWarned=false}catch(e){if(!saveWarned){saveWarned=true;toast('Kunne ikke lagre økten lokalt.',true)}}}
 function start(){
  if(S.state==='idle'||S.state==='done'){
   S.log=[];S.el=0;S.clockMs=0;S.lastT=-1;S.startTime=null;S.off=0;S.pb=[];S.wb=[];S.hrmax=0;S.lap=null;S.lapSeq=0;
-  S.prev=null;S.settleUntil=0;S.lastErg=null;S.mode=null;S.wasFree=undefined;S.ergSaved=null;S.laps=[];S.hd={};S.freeLap=0;S.grade=0;S.realEl=0;S.sessFtp=S.ftp;accReset();Object.keys(D).forEach(k=>{D[k].bat0=D[k].bat});S.hrPhase=null;S.hrb=[];S.hrT=null;S.hr30=null;S.hrFast=null;S.hrProj=null;S.hrAction=0;S.hrMissingWarned=false;
+  S.prev=null;S.settleUntil=0;S.lastErg=null;S.mode=null;S.wasFree=undefined;S.ergSaved=null;S.laps=[];S.hd={};S.freeLap=0;S.grade=0;S.realEl=0;S.sessFtp=S.ftp;accReset();Object.keys(D).forEach(k=>{D[k].bat0=D[k].bat});S.hrPhase=null;S.hrb=[];S.hrStamp=null;S.hrShadowQueue=[];S.hrShadowStats=null;S.hrShadowSampleAt=null;S.hrLastChange=null;S.hrMissingSince=null;S.hrT=null;S.hr30=null;S.hrFast=null;S.hrProj=null;S.hrAction=0;S.hrReason=0;S.hrDelta=0;S.hrMissingWarned=false;
   try{localStorage.removeItem('sess')}catch(e){}
   $('sumdlg').hidden=true;S.post=false;
   S.armed=!!(D.trainer.ok||D.power.ok);
  }
  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+ if(S.kind==='hr'){S.hrb=[];S.hrStamp=null;S.hrProj=null;S.hrFast=null;S.hr30=null;S.hrShadowQueue=[];S.hrShadowSampleAt=null}
  S.state='running';S.clockMs??=S.el*1000;S.clockLast=performance.now();S.clockWall=Date.now();
  S.wb=[];S.wSource=null;
  if(!S.lap)lapStart(S.freeLap||0);
@@ -2088,6 +2098,10 @@ function buildFit(r){
  desc(26,'hr_min_power','u16','W',20,null);
  desc(27,'hr_max_power','u16','W',20,null);
  desc(28,'hr_prediction','f32','bpm',20,null);
+ desc(29,'hr_adjustment','s16','W',20,null);
+ desc(30,'hr_reason','u8','code',20,null);
+ desc(31,'hr_shadow_30s','f32','bpm',20,null);
+ desc(32,'hr_baseline_30s','f32','bpm',20,null);
  desc(1,'avg_core_temperature','f32','C',19,158);
  desc(2,'max_core_temperature','f32','C',19,160);
  desc(3,'min_core_temperature','f32','C',19,159);
@@ -2129,7 +2143,7 @@ function buildFit(r){
    [6,'u16',speed==null?null:Math.round(speed*1000)],[7,'u16',x.w==null?null:Math.max(0,Math.round(x.w))],
    [29,'u32',Math.round(workAt.get(x))],[73,'u32',speed==null?null:Math.round(speed*1000)]];
   if(gps){const q=profilePos?profilePos(i):pos(distAt.get(x));if(!firstPos)firstPos=q;lastPos=q;f.push([0,'s32',q[0]],[1,'s32',q[1]])}
-  const dv=[[0,'f32',x.core],[10,'f32',x.skin],[19,'u8',x.quality],[95,'f32',x.hsi],[81,'f32',x.core],[82,'f32',x.skin],[20,'u16',R(x.tgt)],[21,'u16',R(x.set)],[22,'u8',R(x.cap)],[23,'u8',R(x.hrLow)],[24,'f32',x.hrAim],[25,'u8',x.hrAction],[26,'u16',R(x.hrMinW)],[27,'u16',R(x.hrMaxW)],[28,'f32',x.hrPred]];
+  const dv=[[0,'f32',x.core],[10,'f32',x.skin],[19,'u8',x.quality],[95,'f32',x.hsi],[81,'f32',x.core],[82,'f32',x.skin],[20,'u16',R(x.tgt)],[21,'u16',R(x.set)],[22,'u8',R(x.cap)],[23,'u8',R(x.hrLow)],[24,'f32',x.hrAim],[25,'u8',x.hrAction],[26,'u16',R(x.hrMinW)],[27,'u16',R(x.hrMaxW)],[28,'f32',x.hrPred],[29,'s16',R(x.hrDelta)],[30,'u8',x.hrReason],[31,'f32',x.hrShadow],[32,'f32',x.hrBaseline30]];
   M(4,20,f,dv);
  });
  laps.forEach((l,li)=>{
@@ -2213,62 +2227,105 @@ $3('bCsv').onclick=()=>{
   const speed=x.spd==null?null:x.spd/3.6;
   if(speed!=null)dist+=speed*dt;
   return [((x.ts-r[0].ts)/1000).toFixed(3),v(x.w),v(x.hr),v(x.cad),speed==null?'':speed.toFixed(3),dist.toFixed(2),
-   v(x.core,2),v(x.skin,2),v(x.hsi,2),v(x.quality),v(x.tgt),v(x.set),v(x.cap),v(x.hrLow),v(x.hrAim,1),v(x.hrAction),v(x.hrMinW),v(x.hrMaxW),v(x.hrPred,1)].join(',');
+   v(x.core,2),v(x.skin,2),v(x.hsi,2),v(x.quality),v(x.tgt),v(x.set),v(x.cap),v(x.hrLow),v(x.hrAim,1),v(x.hrAction),v(x.hrMinW),v(x.hrMaxW),v(x.hrPred,1),v(x.hrDelta,1),v(x.hrReason),v(x.hrShadow,1),v(x.hrBaseline30,1)].join(',');
  });
- dl(stamp()+'_streams.csv','time,watts,heartrate,cadence,velocity_smooth,distance,core_temperature,skin_temperature,heat_strain_index,core_data_quality,target_watts,erg_setpoint,hr_cap,hr_band_low,hr_band_target,hr_control_action,hr_min_power,hr_max_power,hr_prediction\n'+rows.join('\n'),'text/csv');
+ dl(stamp()+'_streams.csv','time,watts,heartrate,cadence,velocity_smooth,distance,core_temperature,skin_temperature,heat_strain_index,core_data_quality,target_watts,erg_setpoint,hr_cap,hr_band_low,hr_band_target,hr_control_action,hr_min_power,hr_max_power,hr_prediction,hr_adjustment,hr_reason,hr_shadow_30s,hr_baseline_30s\n'+rows.join('\n'),'text/csv');
 };
 
 /* ---------- Moduser: fri tur / treningsøkt / puls-ERG ---------- */
 function hcSave(){$('hrCap').value=HC.cap;try{localStorage.setItem('hrcfg',JSON.stringify(HC))}catch(e){}}
+function hrMeanSince(points,now,seconds,minCount,minSpan){
+ const v=points.filter(x=>x.t>now-seconds&&x.t<=now);
+ if(v.length<minCount||v[v.length-1].t-v[0].t<minSpan)return null;
+ return avg(v.map(x=>x.hr));
+}
+function hrRegression(points,now){
+ const p=points.filter(x=>x.t>now-HR_SHADOW_WINDOW_S&&x.t<=now);
+ if(p.length<20||p[p.length-1].t-p[0].t<30)return null;
+ for(let i=1;i<p.length;i++)if(p[i].t-p[i-1].t>5)return null;
+ const mt=avg(p.map(x=>x.t-now)),mh=avg(p.map(x=>x.hr));
+ let xy=0,xx=0;
+ for(const x of p){const dt=x.t-now-mt;xy+=dt*(x.hr-mh);xx+=dt*dt}
+ return xx>0?mh+xy/xx*(HR_SHADOW_AHEAD_S-mt):null;
+}
 function hrTick(newSec,hr){
  const lo=S.ftp*HC.lo/100,hi=S.ftp*HC.hi/100,re=S.realEl,w0=S.ftp*HC.wp/100;
  if(S.hrPhase==null){S.warmW=S.warmW??w0;S.hrW=S.hrW??clamp(S.warmW,lo,hi);S.hrW0=S.hrW;S.hrPhase=HC.warm>0?'warm':'reg';S.hrLastAdj=re}
  if(newSec){
-  if(hr==null)S.hrb=[];
-  else S.hrb=[...S.hrb,hr].slice(-30);
-  S.hrAction=0;
+  S.hrAction=0;S.hrDelta=0;S.hrReason=0;
+  const stamp=D.hr.fieldTimes?.hr;
+  if(hr!=null&&stamp!=null&&stamp!==S.hrStamp){
+   const age=Math.max(0,(Date.now()-stamp)/1000);
+   S.hrb.push({t:re-age,hr});S.hrStamp=stamp;
+  }
+  S.hrb=S.hrb.filter(x=>x.t>re-HR_HISTORY_S);
+  S.hrShadow=hr!=null?hrRegression(S.hrb,re):null;
  }
- if(S.hrPhase==='reg'&&HC.mode==='auto'&&hr==null&&!S.hrMissingWarned){
-  S.hrMissingWarned=true;toast('Pulssignal mangler. Wattmålet holdes til målingen kommer tilbake.',true);
- }
- if(hr!=null)S.hrMissingWarned=false;
+ if(hr==null){
+  const stamp=D.hr.fieldTimes?.hr,now=Date.now();
+  S.hrMissingSince??=stamp!=null&&now-stamp<HR_MISSING_WARNING_S*1000?stamp:now;
+  const missingMs=now-S.hrMissingSince;
+  if(S.hrPhase==='reg'&&HC.mode==='auto'&&missingMs>=HR_MISSING_WARNING_S*1000&&!S.hrMissingWarned){
+   S.hrMissingWarned=true;toast('Pulssignal mangler. Wattmålet holdes til målingen kommer tilbake.',true);
+  }
+ }else{S.hrMissingSince=null;S.hrMissingWarned=false}
  if(S.hrPhase==='warm'&&re>=HC.warm*60){S.hrPhase='reg';S.hrLastAdj=re;S.hrW=clamp(S.warmW,lo,hi);S.hrW0=S.hrW;closeLap();S.lapSeq++;lapStart(S.freeLap||0)}
  if(S.hrPhase==='cool'&&re-S.coolT0>=HC.cool*60){finish();return true}
- S.hr30=S.hrb.length>=15?avg(S.hrb):null;
- const fast=S.hrb.length>=5?avg(S.hrb.slice(-8)):null;
- const recent=S.hrb.length>=20?avg(S.hrb.slice(-10)):null;
- const prior=S.hrb.length>=20?avg(S.hrb.slice(-20,-10)):null;
+ const fast=hr!=null?hrMeanSince(S.hrb,re,8,5,3):null;
+ const last5=hr!=null?hrMeanSince(S.hrb,re,5.5,4,2.5):null;
+ const recent=hr!=null?hrMeanSince(S.hrb,re,10,7,5):null;
+ const prior=hr!=null?hrMeanSince(S.hrb,re-10,10,7,5):null;
  const trend=recent!=null&&prior!=null?(recent-prior)/10:0;
+ S.hr30=hr!=null?hrMeanSince(S.hrb,re,30,15,12):null;
  S.hrFast=fast;
- S.hrProj=recent!=null?recent+clamp(trend*10,-HR_PROJ_LIMIT,HR_PROJ_LIMIT):null;
- if(S.hrPhase==='reg'&&newSec&&HC.mode==='auto'&&hr!=null&&fast!=null){
-  const bottom=HC.cap-HC.band,aim=(bottom+HC.cap)/2,dead=Math.min(1,HC.band/4);
-  const last5=avg(S.hrb.slice(-5)),elapsed=re-(S.hrLastAdj??re);
-  let delta=0;
-  if(last5>=HC.cap+1&&elapsed>=HR_PROTECT_INTERVAL_S){
-   delta=-clamp(Math.round(3+(last5-HC.cap)*2),3,8);
-  }else if(elapsed>=HR_ADJ_INTERVAL_S){
-   if(fast>aim+dead){
-    delta=-clamp(Math.round(fast-aim),1,4);
-   }else if(fast<aim-dead){
-    // Use the forecast to limit increases as the upper edge approaches.
-    const nearTop=S.hrProj!=null&&S.hrProj>=HC.cap-.5&&trend>0;
-    if(!nearTop){
-     const step=clamp(Math.round((aim-fast)*.8),1,4);
-     delta=trend>.12?1:step;
-    }
-   }else if(S.hrProj!=null&&S.hrProj>=HC.cap-.5&&trend>.12){
-    delta=-1;
+ S.hrProj=recent!=null&&prior!=null?recent+clamp(trend*10,-HR_PROJ_LIMIT,HR_PROJ_LIMIT):null;
+ S.hrBaseline30=S.hrProj!=null?recent+clamp(trend*34.5,-HR_PROJ_LIMIT,HR_PROJ_LIMIT):null;
+ if(newSec){
+  S.hrShadowQueue??=[];S.hrShadowStats??={n:0,baseline:0,regression:0};
+  const stamp=D.hr.fieldTimes?.hr,observed=hr!=null&&stamp!=null&&Date.now()-stamp<2500;
+  S.hrShadowQueue=S.hrShadowQueue.filter(p=>{
+   if(re<p.due)return true;
+   if(observed&&re-p.due<=2.5){
+    const stats=S.hrShadowStats;stats.n++;
+    stats.baseline+=Math.abs(p.baseline-hr);stats.regression+=Math.abs(p.regression-hr);
    }
+   return false;
+  });
+  if(S.hrBaseline30!=null&&S.hrShadow!=null&&observed&&re-(S.hrShadowSampleAt??-Infinity)>=10){
+   S.hrShadowQueue.push({due:re+HR_SHADOW_AHEAD_S,baseline:S.hrBaseline30,regression:S.hrShadow});
+   S.hrShadowSampleAt=re;
   }
-  // Action codes in FIT and CSV: 0 hold, 1 increase, 2 decrease, 3 upper limit, 4 lower limit, 5 missing pulse.
-  if(delta!==0){
-   const next=clamp(S.hrW+delta,lo,hi);
-   S.hrAction=next>S.hrW?1:next<S.hrW?2:delta>0?3:4;
-   S.hrW=next;S.hrLastAdj=re;
-  }else if(fast<bottom&&S.hrW>=hi-.5)S.hrAction=3;
-  else if(fast>HC.cap&&S.hrW<=lo+.5)S.hrAction=4;
- }else if(newSec&&S.hrPhase==='reg'&&HC.mode==='auto'&&hr==null)S.hrAction=5;
+ }
+ if(S.hrPhase==='reg'&&newSec){
+  if(HC.mode!=='auto')S.hrReason=9;
+  else if(hr==null) {S.hrAction=5;S.hrReason=7}
+  else if(fast==null)S.hrReason=8;
+  else{
+   const bottom=HC.cap-HC.band,aim=(bottom+HC.cap)/2,dead=Math.min(1,HC.band/4);
+   const elapsed=re-(S.hrLastAdj??re);
+   let delta=0,reason=0;
+   if(last5!=null&&last5>=HC.cap+1&&elapsed>=HR_PROTECT_INTERVAL_S){
+    delta=-clamp(Math.round(3+(last5-HC.cap)*2),3,8);reason=3;
+   }else if(elapsed>=HR_ADJ_INTERVAL_S){
+    if(fast>aim+dead){
+     delta=-clamp(Math.round(fast-aim),1,4);reason=2;
+    }else if(fast<aim-dead){
+     const nearTop=S.hrProj!=null&&S.hrProj>=HC.cap-.5&&trend>0;
+     if(!nearTop){delta=trend>.12?1:clamp(Math.round((aim-fast)*.8),1,4);reason=1}
+    }else if(fast>=aim&&S.hrProj!=null&&S.hrProj>=HC.cap-.5&&trend>.12){
+     delta=-1;reason=4;
+    }
+   }
+   if(delta!==0){
+    const next=clamp(S.hrW+delta,lo,hi),actual=next-S.hrW;
+    S.hrAction=actual>0?1:actual<0?2:delta>0?3:4;
+    S.hrReason=actual===0?(delta>0?5:6):reason;
+    if(actual!==0){S.hrLastChange={delta:actual,at:re,reason};S.hrDelta=actual}
+    S.hrW=next;S.hrLastAdj=re;
+   }else if(fast<bottom&&S.hrW>=hi-.5){S.hrAction=3;S.hrReason=5}
+   else if(fast>HC.cap&&S.hrW<=lo+.5){S.hrAction=4;S.hrReason=6}
+  }
+ }
  S.hrW=clamp(S.hrW,lo,hi);
  S.hrT=S.hrPhase==='warm'?S.warmW:S.hrPhase==='cool'?S.ftp*HC.lo*.85/100:S.hrW;
  S.tgt=S.hrT;return false;
@@ -2277,26 +2334,32 @@ function hrUi(){
  fxLabel();
  if(S.kind!=='hr')return;
  $('bCool').hidden=HC.cool<=0;$('bCool').disabled=!(S.state==='running'&&S.hrPhase==='reg'&&HC.cool>0);
- const lo=S.ftp*HC.lo/100,hi=S.ftp*HC.hi/100,cl=HC.cap-HC.band,W=S.tgt!=null?Math.round(S.tgt):null,h30=S.hr30,pv=S.hrProj!=null?S.hrProj:S.hr30;
- $('wRange').textContent=Math.round(lo)+'–'+Math.round(hi)+' W';$('hBand').textContent=cl+'–'+HC.cap;
- let m;
- if(S.armed)m='Venter på første tråkk …';else if(S.state==='idle'||S.hrPhase==null)m=`Klar · oppvarming ${HC.warm} min på ${Math.round(S.warmW??(S.ftp*HC.wp/100))} W, deretter regulering mot ${cl}–${HC.cap} bpm`;
+ const lo=S.ftp*HC.lo/100,hi=S.ftp*HC.hi/100,cl=HC.cap-HC.band,W=S.tgt!=null?Math.round(S.tgt):null;
+ $('wRange').textContent=Math.round(lo)+'–'+Math.round(hi)+' W';$('hBand').textContent=cl+'–'+HC.cap+' bpm';
+ let m,control='';
+ if(S.armed)m='Venter på første tråkk …';
+ else if(S.state==='idle'||S.hrPhase==null)m=`Klar · oppvarming ${HC.warm} min på ${Math.round(S.warmW??(S.ftp*HC.wp/100))} W, deretter ${cl}–${HC.cap} bpm`;
  else if(S.hrPhase==='warm')m=`Oppvarming · ${fmt(HC.warm*60-S.realEl)} igjen · fast ${W} W`;
  else if(S.hrPhase==='cool')m=`Nedkjøring · ${fmt(HC.cool*60-(S.realEl-S.coolT0))} igjen · ${W} W`;
  else{
-  const tr=S.hrW0!=null?Math.round(S.hrW-S.hrW0):0,trs=(tr>0?'+':'')+tr+' W mot start',auto=HC.mode==='auto';
-  const measured=S.hrFast??h30;
-  if(!auto)m=HC.mode==='off'?`Regulator av · holder ${W} W`:`Manuelt mål · ${W} W`;
-  else if(fresh('hr','hr')==null)m=`Pulssignal mangler · holder ${W} W`;
-  else if(measured==null)m=`Samler pulsmålinger · ${W} W`;
-  else if(S.hrW+(S.off||0)>=hi-.5&&measured<cl)m=`På wattgrensen · puls ${measured.toFixed(1)} bpm · ${W} W`;
-  else if(S.hrW<=lo+.5&&measured>HC.cap)m=`På nedre wattgrense · puls ${measured.toFixed(1)} bpm · ${W} W`;
-  else m=`Puls ${measured.toFixed(1)} bpm · mål ${cl}–${HC.cap} · ${W} W (${trs})`
+  const measured=S.hrFast,valid=fresh('hr','hr')!=null;
+  const pulse=valid&&measured!=null?`Puls 8 s ${measured.toFixed(1)}`:'Puls utdatert eller samler målinger';
+  const prediction=valid&&S.hrProj!=null?` · trendprognose ${S.hrProj.toFixed(1)}`:'';
+  m=`${pulse}${prediction} · mål ${cl}–${HC.cap} · ${W} W`;
+  if(S.state==='running'){
+   const reason=HR_REASONS[S.hrReason??0]||'Holder wattmål';
+   const last=S.hrLastChange,age=last?Math.max(0,Math.floor(S.realEl-last.at)):null;
+   const change=last?` · sist ${last.delta>0?'+':''}${Math.round(last.delta)} W (${HR_REASONS[last.reason]}) for ${age} s siden`:'';
+   control=`Regulator: ${HC.mode==='auto'?'Auto':HC.mode==='off'?'Av':'Manuell'} · ${reason}${change}`;
+  }
  }
  $('hrstxt').textContent=m;
+ $('hrcontrol').textContent=control;$('hrcontrol').hidden=!control;
+ const stats=S.hrShadowStats,shadow=stats?.n>=3&&S.state==='running'
+  ?`Prognose 30 s · gj.sn. absolutt feil: kort trend ${(stats.baseline/stats.n).toFixed(1)} bpm · regresjon ${(stats.regression/stats.n).toFixed(1)} bpm · ${stats.n} målinger`:'';
+ $('hrshadow').textContent=shadow;$('hrshadow').hidden=!shadow;
  const h=fresh('hr','hr');if(h!=null)$('hr').style.color=h>HC.cap+2?'var(--bad)':h>HC.cap?'var(--warn)':h>=cl?'var(--ok)':'var(--cyan)';
 }
-
 /* ---------- Treningsanalyse ---------- */
 const AN_ZONES=[
  {name:'Z1',lo:0,hi:55,color:'#6E9F98'},
@@ -2543,9 +2606,11 @@ function drawCurves(g,W,H){
  const line=(f,y,c,wd)=>{g.strokeStyle=c;g.lineWidth=wd;g.beginPath();let st=false;for(let i=i0;i<n;i++){const v=f(L[i],i);if(v==null){st=false;continue}st?g.lineTo(xx(i),y(v)):g.moveTo(xx(i),y(v));st=true}g.stroke()};
  if(S.kind==='hr'){g.setLineDash([5,4]);line(r=>r.tgt,yW,'rgba(25,208,232,.9)',1.5);g.setLineDash([])}
  const wsm=i=>{let a=0,c=0;for(let j=Math.max(0,i-CURVE_SMOOTH_S+1);j<=i;j++){const v=L[j].w;if(v!=null){a+=v;c++}}return c?a/c:null};
- line(r=>r.hr,yH,'#AD5358',2);line((r,i)=>wsm(i),yW,'#ffffff',2);
+ line(r=>r.hr,yH,'#AD5358',2);
+ if(S.kind==='hr'){g.setLineDash([3,4]);line(r=>r.hrPred,yH,'#e5b567',1.5);g.setLineDash([])}
+ line((r,i)=>wsm(i),yW,'#ffffff',2);
  if(n<2){g.fillStyle='#7f7f7f';g.textAlign='center';g.textBaseline='middle';g.font='13px "DM Mono", monospace';g.fillText('Venter på data – start økten',W/2,H/2);g.textAlign='left';g.textBaseline='alphabetic';g.font='10px "DM Mono", monospace'}
- g.fillStyle='#7f7f7f';g.fillText('Watt (hvit, '+CURVE_SMOOTH_S+' s snitt, venstre) · Puls (rød, høyre)'+(S.kind==='hr'?' · cyan stiplet = regulatorens watt':'')+' · vindu '+Math.round(N/60)+' min',padL,13);
+ g.fillStyle='#7f7f7f';g.fillText('Watt (hvit, '+CURVE_SMOOTH_S+' s snitt, venstre) · Puls (rød, høyre)'+(S.kind==='hr'?' · cyan stiplet = regulatorens watt · gul stiplet = pulsprognose':'')+' · vindu '+Math.round(N/60)+' min',padL,13);
 }
 function stepTxt(st){
  const w=p=>Math.round(S.ftp*p/100*S.scale/100),f0=v=>Math.round(v);
@@ -2648,7 +2713,7 @@ function doRestore(r){
  S.lastT=r.log.length?r.log[r.log.length-1].e:-1;S.wb=[];S.wSource=null;S.hd={};S.mode=null;S.lastErg=null;
  accReset();S.log.forEach(accAdd);
  if(r.sessFtp){S.sessFtp=r.sessFtp;S.ftp=r.sessFtp;$('ftp').value=S.ftp}
- setKind(r.kind||(r.iv&&r.iv.length?'workout':'free'));Object.assign(S,{hrW:r.hrW??null,hrPhase:r.hrPhase??null,hrLastAdj:Number.isFinite(r.hrLastAdj)?r.hrLastAdj:S.realEl,hrW0:r.hrW0,warmW:r.warmW,coolT0:r.coolT0});
+ setKind(r.kind||(r.iv&&r.iv.length?'workout':'free'));Object.assign(S,{hrW:r.hrW??null,hrPhase:r.hrPhase??null,hrLastAdj:Number.isFinite(r.hrLastAdj)?r.hrLastAdj:S.realEl,hrLastChange:r.hrLastChange??null,hrW0:r.hrW0,warmW:r.warmW,coolT0:r.coolT0});
  if(r.iv&&r.iv.length){setWorkout(r.iv);S.i=S.iv.findIndex(x=>S.el>=x.s&&x.el<x.s+x.d)}
  if(typeof r.erg==='boolean')setErgBtn(r.erg);
  if(Number.isFinite(r.fixW))S.fixW=r.fixW;

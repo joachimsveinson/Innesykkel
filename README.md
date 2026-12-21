@@ -12,12 +12,24 @@ Appen er laget for personlig bruk. Treningsdata lagres lokalt, og du kan eksport
 - Treningsøkter med import av `.zwo`- og `.mrc`-filer.
 - Et lokalt bibliotek med 26 forhåndslagrede økter fra Olympiatoppens øktforslag.
 - Visning av økter fra Intervals.icu kalenderen.
-- Pulsbasert ERG-modus som justerer motstanden for å holde pulsen innenfor et valgt område.
+- Puls-ERG som justerer wattmålet mot et valgt pulsbånd og viser regulatorens begrunnelse.
 - Vanlig ERG-styring på kompatibel smarttrainer.
 - Visning av watt, puls, kadens, fart, kjernetemperatur og hudtemperatur.
 - Graf for watt og puls, med visning av treningssteg.
 - Manuelle runder, rundestatistikk og hurtigtaster.
 - Gjenoppretting av en økt hvis appen lukkes eller siden lastes inn på nytt.
+
+### Puls-ERG
+
+Velg pulstak og båndbredde i innstillingene. Med tak på 125 bpm og bredde på 5 bpm blir målbåndet 120–125 bpm. I Auto-modus sikter regulatoren mot midten av båndet. Du kan også velge Varsel eller Av og styre wattmålet manuelt.
+
+- Oppvarming og nedkjøring kan konfigureres separat.
+- Vanlige wattjusteringer skjer tidligst hvert 10. sekund. Vernet kan redusere watt etter 5 sekunder når gjennomsnittet av fersk, målt puls ligger minst 1 bpm over taket.
+- En kort trendprognose kan bremse økning eller støtte et lite kutt når målt puls støtter det. Wattgrensene i prosent av FTP begrenser det endelige ERG-settpunktet i reguleringsfasen.
+- Pulsdata beholdes i en tidsstemplet buffer på 60 sekunder. Utdatert puls stopper nye justeringer, og varselet kommer etter 10 sekunder uten puls.
+- Visningen viser puls, trendprognose, siste wattjustering og årsak. Den gule stiplede linjen i grafen viser prognosen på pulsaksen.
+
+En separat regresjonsprognose bruker opptil 45 sekunders data og anslår puls 30 sekunder fram. Den styrer ikke watten. Når det finnes nok data, viser appen gjennomsnittlig absolutt prognosefeil for regresjonen og en tilsvarende 30-sekundersberegning fra den korte trenden. Sammenligningen bruker senere målt puls og viser prognosekvalitet under den aktive regulatoren.
 
 ### Intervals.icu
 
@@ -48,7 +60,11 @@ Etter en økt kan du eksportere data i disse formatene:
 | --- | --- |
 | FIT | Treningsdata, runder, sensorverdier og øktinformasjon. Kan også inneholde en syntetisk GPS-rute. |
 | TCX | Grunnleggende treningsdata med tid, puls, kadens, watt og CORE-data i utvidelsesfeltene. |
-| CSV | Tidsserier med watt, puls, kadens, fart, distanse, kjernetemperatur, hudtemperatur og CORE-relaterte felt. |
+| CSV | Tidsserier med watt, puls, kadens, fart, distanse, temperatur, CORE-data og ERG-mål. |
+
+FIT og CSV inneholder også Puls-ERG-felter når de er tilgjengelige. Disse omfatter pulsbånd, wattgrenser, mål, settpunkt, prognoser, handling og begrunnelse. I CSV heter feltene blant annet `hr_band_low`, `hr_band_target`, `hr_prediction`, `hr_adjustment`, `hr_reason`, `hr_shadow_30s` og `hr_baseline_30s`.
+
+`hr_adjustment` er endringen i regulatorens wattmål. `hr_reason` bruker kodene 0 for hold, 1 for under målområdet, 2 for høy målt puls, 3 for vern, 4 for bekreftet trend, 5 og 6 for wattgrensene, 7 for utdatert puls, 8 for innsamling av målinger og 9 for manuell eller fast styring.
 
 FIT-eksporten kan merkes med Garmin Edge 840 som enhetsmodell. Dette er metadata i filen. Det garanterer ikke at Garmin Connect beregner Training Effect, belastning eller andre Garmin-spesifikke målinger.
 
@@ -73,7 +89,7 @@ Electron-versjonen har et eget Bluetooth-valgvindu. Tilgjengelige enheter og sta
 
 Du trenger Node.js og npm.
 
-1. Klon repositoryet og velg branchen `feature/electron-macos`.
+1. Klon repositoryet og velg branchen `macos-app`.
 2. Åpne prosjektmappen i Terminal.
 3. Installer avhengighetene:
 
@@ -133,7 +149,7 @@ Treningsdata og innstillinger lagres lokalt på enheten. Appen har ingen egen In
 
 Hvis du kobler til Intervals.icu, sender appen forespørsler til Intervals.icu med API-nøkkelen din for å hente kalenderdata og øktfiler. API-nøkkelen lagres kryptert med Electron safeStorage. Synkroniserte kalenderdata lagres i en lokal cache.
 
-Eksporterte filer lagres der du velger å lagre dem. Fontfiler kan lastes fra Google Fonts når nettverk er tilgjengelig.
+Eksporterte filer lagres der du velger å lagre dem. Skriftene følger med appen under `assets/fonts/`.
 
 ## Kjente begrensninger
 
@@ -142,7 +158,7 @@ Eksporterte filer lagres der du velger å lagre dem. Fontfiler kan lastes fra Go
 - Appen er ikke signert eller notarized med Apple Developer ID.
 - Intervals.icu krever nettverk for ny synkronisering. Uten nettverk kan appen bruke sist lagrede kalenderdata.
 - Innholdet i en Intervals.icu økt avhenger av at tjenesten leverer en støttet ZWO-fil eller en beskrivelse som appen kan tolke.
-- CORE-data omfatter kjernetemperatur, hudtemperatur, datakvalitet, reservert verdi og HSI (Heat Strain Index) når sensoren sender disse feltene. HSI krever CORE-fastvare 0.8.7 eller nyere. Hudtemperatur dekodes som en 12-bits verdi delt på 20. Eksporten tar med HSI i FIT og CSV. TCX legger HSI og hudtemperatur i utvidelsesfeltene.
+- CORE-data omfatter kjernetemperatur, hudtemperatur, datakvalitet, reservert verdi og HSI (Heat Strain Index) når sensoren sender disse feltene. HSI krever CORE-fastvare 0.8.7 eller nyere. Eksporten tar med HSI i FIT og CSV. TCX legger HSI og hudtemperatur i utvidelsesfeltene.
 - FIT-filen bruker Garmin-relaterte metadata og felt, men er ikke en garanti for identisk oppførsel med en ekte Garmin Edge-enhet.
 - Virtuell GPS er beregnet og skal ikke brukes som dokumentasjon på faktisk posisjon eller tilbakelagt utendørs rute.
 - Prosjektet er under utvikling. Kontroller eksportfilene før du bruker dem som eneste kilde til treningsanalyse.
@@ -151,15 +167,14 @@ Eksporterte filer lagres der du velger å lagre dem. Fontfiler kan lastes fra Go
 
 ```text
 Innesykkel/
-├── assets/
-│   └── innesykkel.icns
-├── electron/
-│   ├── main.js
-│   ├── preload.js
-│   └── picker-preload.js
-├── index.html
+├── assets/                 # Ikon og skrifter
+├── build/                  # macOS-bygginnstillinger
+├── electron/               # Electron og Bluetooth-valgvindu
+├── scripts/                # Verktøy for appikon
+├── index.html              # Grensesnitt og treningslogikk
 ├── package.json
-├── workouts.json
+├── package-lock.json
+├── workouts.json           # Lokalt øktbibliotek
 └── README.md
 ```
 

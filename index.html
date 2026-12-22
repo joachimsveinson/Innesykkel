@@ -817,6 +817,8 @@ const HR_MISSING_WARNING_S=10;
 const HR_REASONS=['Holder wattmål','Under målområdet','Målt puls høy','Vern ved målt puls over taket',
  'Prognose og målt puls stiger','Øvre wattgrense','Nedre wattgrense','Pulssignal utdatert','Samler pulsmålinger','Manuell eller fast watt'];
 const PM_MIN_STEP_S=60;
+const PM_BLOCK_SETTLE_S=6;
+const PM_CACHE_TOLERANCE_W=2;
 
 const HC={cap:130,band:5,lo:56,hi:72,warm:10,wp:50,cool:0,mode:'auto'};
 try{Object.assign(HC,JSON.parse(localStorage.getItem('hrcfg')||'{}'))}catch(e){}
@@ -1541,7 +1543,12 @@ function tick(){
   }
   S.i=i;
   const blockId=o?o.b:null;
-  if(S.lastBlock!==blockId){S.off=0;S.pb=[];S.lastBlock=blockId}
+  if(S.lastBlock!==blockId){
+   S.pmOffsets||=[];
+   S.off=o&&!o.free&&o.p0===o.p1
+    ?(S.pmOffsets.find(v=>Math.abs(v.target-S.ftp*o.p0/100*S.scale/100)<=PM_CACHE_TOLERANCE_W)?.offset??0):0;
+   S.pb=[];S.lastBlock=blockId;S.settleUntil=t+PM_BLOCK_SETTLE_S;
+  }
   const pc=o?(o.p0!=null?o.p0+(o.p1-o.p0)*(t-o.s)/o.d:o.p):0;
   S.tgt=S.kind==='hr'?(S.hrT??null):o&&!o.free?S.ftp*pc/100*S.scale/100:(S.erg?S.fixW:null);
   if(S.tgt!=null&&S.prev!=null&&Math.abs(S.tgt-S.prev)>5)S.pb=[];
@@ -1563,7 +1570,10 @@ function tick(){
   if(o&&S.lap.b!==b&&S.iv.length){closeLap();S.lapSeq++;lapStart(b)}
 
   if(newSec){
-   S.pb=[...S.pb,t>=(S.settleUntil||0)?pp:null].slice(-PM_WINDOW_S);
+   const cadence=fresh('power','cad')??fresh('trainer','cad');
+   const canCorrect=pp!=null&&pp>20&&(cadence==null||cadence>0);
+   if(!canCorrect)S.pb=[];
+   else S.pb=[...S.pb,t>=(S.settleUntil||0)?pp:null].slice(-PM_WINDOW_S);
    {const pw=fresh('power','w'),tw=fresh('trainer','w');
     if(pw!=null&&tw!=null&&tw>100&&pw/tw>.42&&pw/tw<.58){S.halfN=(S.halfN||0)+1;if(S.halfN===30)toast('Pedalene viser omtrent halv watt mot Kickr. Sjekk i Favero-appen at venstre pedal sender samlet watt (ikke bare venstre side).',true)}else S.halfN=0}
    S.acc||accReset();
@@ -1589,7 +1599,15 @@ function tick(){
    const stepLen=o?S.blocks[o.b].e-S.blocks[o.b].s:Infinity;
    if(newSec&&(S.kind!=='hr'||S.hrPhase!=='reg'||hr!=null)&&t>0&&t%PM_EVERY_S===0&&stepLen>=PM_MIN_STEP_S&&S.pb.length===PM_WINDOW_S&&S.pb.filter(x=>x!=null).length>=PM_WINDOW_S*.75){
     const a=avg(S.pb),e=S.tgt-a,mx=PM_MAX_PCT/100*S.tgt;
-    if(a>20&&Math.abs(e)>PM_DEADBAND_W)S.off=clamp(S.off+clamp(e*.5,-PM_STEP_W,PM_STEP_W),-mx,mx);
+    if(a>20&&Math.abs(e)>PM_DEADBAND_W){
+     S.off=clamp(S.off+clamp(e*.5,-PM_STEP_W,PM_STEP_W),-mx,mx);
+     if(o&&!o.free&&o.p0===o.p1){
+      S.pmOffsets||=[];
+      const entry=S.pmOffsets.find(v=>Math.abs(v.target-S.tgt)<=PM_CACHE_TOLERANCE_W);
+      if(entry)entry.offset=S.off;
+      else S.pmOffsets.push({target:S.tgt,offset:S.off});
+     }
+    }
    }
    if(S.kind==='hr'&&S.hrPhase==='reg'){
     const lo=S.ftp*HC.lo/100,hi=S.ftp*HC.hi/100;
@@ -1621,6 +1639,7 @@ function save(){try{localStorage.setItem('sess',JSON.stringify({log:S.log,el:S.e
 function start(){
  if(S.state==='idle'||S.state==='done'){
   S.log=[];S.el=0;S.clockMs=0;S.lastT=-1;S.startTime=null;S.off=0;S.pb=[];S.wb=[];S.hrmax=0;S.lap=null;S.lapSeq=0;
+  S.pmOffsets=[];S.lastBlock=undefined;
   S.prev=null;S.settleUntil=0;S.lastErg=null;S.mode=null;S.wasFree=undefined;S.ergSaved=null;S.laps=[];S.hd={};S.freeLap=0;S.grade=0;S.realEl=0;S.sessFtp=S.ftp;accReset();Object.keys(D).forEach(k=>{D[k].bat0=D[k].bat});S.hrPhase=null;S.hrb=[];S.hrStamp=null;S.hrOverCapCount=0;S.hrClip=null;S.hrClipW=null;S.hrShadowQueue=[];S.hrShadowStats=null;S.hrShadowSampleAt=null;S.hrLastChange=null;S.hrMissingSince=null;S.hrT=null;S.hr30=null;S.hrFast=null;S.hrProj=null;S.hrAction=0;S.hrReason=0;S.hrDelta=0;S.hrMissingWarned=false;
   try{localStorage.removeItem('sess')}catch(e){}
   $('sumdlg').hidden=true;S.post=false;

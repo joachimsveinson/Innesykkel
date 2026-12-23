@@ -25,6 +25,8 @@
   --font-mono:"DM Mono",ui-monospace,monospace;
   --font-body:"Geist","Inter",system-ui,sans-serif;
   --rad-card:18px;
+  --rad-inner:10px;
+  --field:#080808;
   --rad-pill:100000px;
   color-scheme:dark;
 }
@@ -38,12 +40,12 @@ body{
   -webkit-font-smoothing:antialiased;
 }
 h1,h2,h3{font-family:var(--font-serif);font-style:italic;font-weight:400;letter-spacing:-0.03em}
-button{font:inherit;color:inherit}
+button{font:inherit;font-style:normal;color:inherit}
 :focus-visible{outline:1px solid var(--cyan);outline-offset:2px}
 [hidden]{display:none!important}
 
 /* ---------- felles flater: myke mørke gradienter på kort og paneler */
-.t,.clk,#lp,.card,.mbox,#recov,#sensordlg{
+.t,.clk,#lp,.card,.mbox,#recov,#sensordlg,.intervals-box{
   background:linear-gradient(180deg, #1d1d1d 0%, var(--card) 50%, #111111 100%);
   border:1px solid var(--line);
   border-radius:var(--rad-card);
@@ -61,6 +63,7 @@ button{font:inherit;color:inherit}
 }
 .conn,.file,input,select,#tip{border:1px solid var(--line)}
 input,select,#tip{border-radius:8px}
+input:not([type=checkbox]),select{min-height:32px;padding:4px 8px;background:var(--field);color:var(--fg);font-family:var(--font-mono)}
 .nil{color:var(--nil)!important}
 .empty{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--mut);padding:16px;font-family:var(--font-mono);font-size:12px}
 
@@ -68,8 +71,8 @@ input,select,#tip{border-radius:8px}
 #warn{background:linear-gradient(180deg, #2a1415 0%, #1b0c0d 100%);border:1px solid #592629;color:#e09b9f;padding:6px 14px;border-radius:12px;display:none;font-size:12px;font-family:var(--font-mono)}
 header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:relative;z-index:2}
 #warn{grid-row:1}header{grid-row:2}.mid{grid-row:3}.bar{grid-row:4}
-.brand{font-family:var(--font-serif);font-style:italic;font-weight:400;font-size:30px;letter-spacing:-0.02em;margin-right:8px;color:var(--fg);line-height:1}
-.conn{display:flex;align-items:center;gap:8px;background:linear-gradient(180deg, #1f1f1f 0%, var(--card) 100%);padding:6px 14px;text-align:left;cursor:pointer;min-height:38px;min-width:136px;transition:border-color .15s, background .15s}
+.brand{font-family:var(--font-serif);font-style:italic;font-weight:400;font-size:30px;letter-spacing:-0.02em;margin-right:4px;color:var(--fg);line-height:1}
+.conn{display:flex;align-items:center;gap:8px;background:linear-gradient(180deg, #1f1f1f 0%, var(--card) 100%);padding:4px 12px;text-align:left;cursor:pointer;height:44px;transition:border-color .15s, background .15s}
 .conn:hover{border-color:var(--slate);background:linear-gradient(180deg, #2b2b2b 0%, var(--card2) 100%)}
 .conn i{width:7px;height:7px;border-radius:50%;background:var(--slate);flex:none}
 .conn.on{border-color:var(--slate)}
@@ -78,14 +81,18 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:relative;
 @keyframes pulse{50%{opacity:.35}}
 .conn b{display:block;font-size:12px;font-weight:500;color:var(--fg)}
 .conn small{color:var(--mut);font-size:10px;display:block;max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#toast{margin-left:auto;display:flex;gap:8px;align-items:center;color:var(--mut);font-size:12px;font-family:var(--font-mono);min-width:0}
+#toast{flex:1 1 90px;justify-content:flex-end;display:flex;gap:8px;align-items:center;color:var(--mut);font-size:12px;font-family:var(--font-mono);min-width:0}
 #toast .tmsg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:280px}
 #toast .tmsg.err{color:#e09b9f;white-space:normal;max-width:min(60vw,520px)}
 #toast a{color:var(--cyan)}
+#toast:has(.err){flex-basis:100%;order:1}
+.tools{display:flex;gap:8px;align-items:center;margin-left:auto}
+.conn.tool{justify-content:center;min-width:44px}
 .set{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:12px;font-family:var(--font-mono)}
-.set input[type=number]{width:66px;font-size:14px;font-weight:500;font-family:var(--font-mono);padding:4px 8px;background:var(--card);color:var(--fg);text-align:center}
+.set label{white-space:nowrap}
+.set input[type=number]{width:60px;font-size:14px;font-weight:500;text-align:center}
 .set input[type=number]:focus{border-color:var(--fg)}
-.file{background:linear-gradient(180deg, #2a2a2a 0%, var(--card2) 100%);padding:8px 16px;color:var(--fg);cursor:pointer;white-space:nowrap}
+.file{background:linear-gradient(180deg, #2a2a2a 0%, var(--card2) 100%);height:44px;display:flex;align-items:center;padding:0 16px;color:var(--fg);cursor:pointer;white-space:nowrap}
 .file:hover{border-color:var(--slate)}
 .file input{display:none}
 input:disabled{opacity:.45;cursor:not-allowed}
@@ -99,6 +106,7 @@ input:disabled{opacity:.45;cursor:not-allowed}
 #wt .th{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:10px}
 #wt .wl{width:100%;flex:0 1 auto;flex-wrap:wrap;gap:6px 8px}
 #wt #tgtl{width:100%;max-width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+#wt #tgtl{font-size:clamp(17px,1.5vw,22px);font-weight:500}
 #wt strong{font-size:clamp(56px,min(7vw,10vh),82px);line-height:1.05;margin: auto 0}
 /* Hovedproduktkortet beholder kompleks inset/outset elevation og teal gradient */
 .t.ergon{
@@ -107,7 +115,8 @@ input:disabled{opacity:.45;cursor:not-allowed}
   box-shadow:rgba(0, 0, 0, 0.63) 0px 0px 0px 1px, rgb(14, 93, 102) 0px 1px 12px 0px inset;
 }
 .t.stale{opacity:.5}
-.th{display:flex;justify-content:space-between;align-items:baseline;gap:8px;min-width:0}.th>*{min-width:0}.th em{overflow:hidden;text-overflow:ellipsis}#wt .th{align-items:flex-start;flex-wrap:wrap}#wt .wl{flex:1;flex-wrap:wrap}#wt #tgtl{max-width:100%;text-align:right}
+#wt.stale{opacity:1}#wt.stale>strong,#wt.stale .wl{opacity:.5}
+.th{display:flex;justify-content:space-between;align-items:baseline;gap:8px;min-width:0}.th>*{min-width:0}.th em{overflow:hidden;text-overflow:ellipsis}#wt .th{align-items:flex-start;flex-wrap:wrap}#wt .wl{flex:1;flex-wrap:wrap}#wt #tgtl{max-width:100%}
 .th span{font-family:var(--font-mono);text-transform:uppercase;font-size:11px;font-weight:400;color:var(--mut);letter-spacing:0.02em;white-space:nowrap}
 .th em{font-style:normal;font-family:var(--font-mono);font-size:clamp(12px,1.3vw,16px);color:var(--fg);font-weight:400;white-space:nowrap}
 .wl{display:flex;align-items:center;gap:8px;min-width:0}
@@ -145,6 +154,9 @@ input:disabled{opacity:.45;cursor:not-allowed}
 .clk{flex:1;padding:10px 18px;min-width:140px;display:flex;flex-direction:column;justify-content:center}
 .clk span{font-family:var(--font-mono);text-transform:uppercase;font-size:11px;color:var(--mut);letter-spacing:0.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .clk b{font-family:var(--font-mono);font-size:clamp(22px,2.6vw,32px);line-height:1.05;font-weight:500;letter-spacing:-0.02em}
+.clks .clk span{font-size:clamp(15px,1.25vw,19px);font-weight:500;white-space:normal;line-height:1.35;margin-bottom:4px}
+.cv{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 12px}
+.clks .clk .cv span{margin:0}
 .pulse{animation:pulsebox 1s ease-in-out infinite}
 @keyframes pulsebox{0%,100%{border-color:var(--line)}50%{border-color:var(--fg)}}
 
@@ -157,16 +169,16 @@ canvas{width:100%;height:100%;min-height:70px;display:block}
 
 #lp{padding:12px 14px;display:flex;flex-direction:column;min-height:0}
 #lrows{overflow-y:auto;flex:1;display:flex;flex-direction:column}
-.lr{display:grid;grid-template-columns:.35fr .9fr .75fr .75fr .65fr .8fr .85fr .7fr;gap:4px;padding:4px 8px;font-family:var(--font-mono);font-size:clamp(9px,.9vw,12px);text-align:right;border-radius:8px}
+.lr{display:grid;grid-template-columns:.3fr .9fr .7fr .7fr .6fr .7fr 1.15fr .65fr;gap:4px;padding:4px 8px;font-family:var(--font-mono);font-size:clamp(9px,.9vw,12px);text-align:right;border-radius:8px}
 .lr>:first-child{text-align:left}
-.lr.h{font-family:var(--font-mono);text-transform:uppercase;font-size:10.5px;color:var(--mut);letter-spacing:0.02em;border-bottom:1px solid var(--line);margin-bottom:4px;padding-bottom:6px}
+.lr.h{font-family:var(--font-mono);white-space:nowrap;text-transform:uppercase;font-size:clamp(8.5px,.8vw,10.5px);color:var(--mut);letter-spacing:0.02em;border-bottom:1px solid var(--line);margin-bottom:4px;padding-bottom:6px}
 .lr.cur{background:linear-gradient(180deg, rgba(25, 208, 232, 0.14) 0%, rgba(6, 47, 52, 0.4) 100%);color:var(--fg);border:1px solid rgba(25, 208, 232, 0.35)}
 .lr.tot{color:var(--fg);font-weight:500;border-top:1px solid var(--line);margin-top:4px;padding-top:6px}
 
 /* ---------- bunn: kontroller */
 .bar{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;position:relative;z-index:2}
 .ctr{flex:1;display:flex;gap:8px;justify-content:center;align-items:stretch;flex-wrap:wrap}
-.rt{display:flex;gap:8px}
+.rt{display:flex;gap:8px;align-items:center}
 .grp{display:flex;align-items:stretch;padding:3px;gap:3px;border-radius:var(--rad-pill)}
 .grp val{align-self:center;min-width:64px;text-align:center;padding:0 4px;font-family:var(--font-mono);font-size:13px}
 .glbl{align-self:center;padding:0 10px;font-family:var(--font-mono);font-size:10px;text-transform:uppercase;letter-spacing:0.02em;color:var(--mut)}
@@ -189,7 +201,7 @@ body.landing #land{display:flex}
 #land::before{
   content:"Innesykkel";
   position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
-  font-family:var(--font-serif);font-style:italic;font-size:clamp(260px, 32vw, 403px);
+  font-family:var(--font-serif);font-style:italic;font-size:clamp(140px, 26vw, 420px);
   letter-spacing:-0.04em;line-height:0.9;white-space:nowrap;
   background:linear-gradient(180deg, rgba(192,192,192,0.08) 0%, rgba(255,255,255,0.02) 100%);
   -webkit-background-clip:text;-webkit-text-fill-color:transparent;
@@ -199,7 +211,7 @@ body.landing #land{display:flex}
 #land h1{font-size:clamp(64px, 6vw, 96px);color:var(--fg);line-height:1;letter-spacing:-0.04em}
 #land > p{font-family:var(--font-body);color:var(--mut);font-size:16px;max-width:520px}
 .cards{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
-.card{padding:24px;width:min(30vw,310px);min-width:230px;cursor:pointer;text-align:left;color:var(--fg);border-radius:var(--rad-card);transition:border-color .2s, background .2s}
+.card{padding:24px;width:min(30vw,310px);min-width:230px;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-start;text-align:left;color:var(--fg);border-radius:var(--rad-card);transition:border-color .2s, background .2s}
 .card:hover,.card.last{border-color:rgba(25, 208, 232, 0.45);background:linear-gradient(180deg, rgba(25, 208, 232, 0.1) 0%, var(--teal) 70%, #111617 100%)}
 .card h3{font-size:32px;margin-bottom:8px;color:var(--fg)}.card p{font-family:var(--font-body);font-size:15px;color:var(--mut);line-height:1.45}
 #recov{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;padding:16px 22px;border-color:var(--slate)}
@@ -208,29 +220,31 @@ body.landing #land{display:flex}
 /* ---------- modaler og lag */
 .modal{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;padding:16px}
 .mbox{padding:24px;max-width:min(94vw,640px);max-height:94vh;overflow:auto;font-family:var(--font-mono);font-size:13px;line-height:1.45}
-.mbox h2{font-size:48px;margin-bottom:14px;color:var(--fg);line-height:1}
+.mbox h2,.intervals-box h2,#steps h2,#stopdlg h2,#cfmtxt{font:italic 400 40px/1.1 var(--font-serif);letter-spacing:-0.03em;color:var(--fg)}
+.mbox h2,.intervals-box h2{margin-bottom:16px}
 .mbox .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-top:18px}
 #helpdlg{z-index:11}
 #helpdlg .mbox{font-family:var(--font-body);font-size:15px}
-#helpdlg ol{margin:10px 0 14px 22px;color:var(--mut)}
+#helpdlg ol{margin:0 0 0 20px;padding:0;color:var(--mut)}
 #helpdlg b{color:var(--fg)}
 #hrset{display:grid;grid-template-columns:1fr auto;gap:10px 16px;align-items:center}
 #hrset>span:nth-child(odd){color:var(--mut);font-family:var(--font-mono);font-size:13px}
 #hrset>span:nth-child(even){display:flex;align-items:center;gap:6px;justify-content:flex-end;font-family:var(--font-mono);font-size:13px}
-#hrset input,#hrset select{width:70px;font-size:14px;font-family:var(--font-mono);padding:5px 8px;background:var(--obsidian);color:var(--fg)}
+#hrset input,#hrset select{width:70px;font-size:14px}
 #hrset select{width:auto}#hrset b{color:var(--ok)}
 .sumgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.sumgrid div{background:linear-gradient(180deg, #0d0d0d 0%, var(--obsidian) 100%);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.sumgrid div{background:linear-gradient(180deg, #0d0d0d 0%, var(--obsidian) 100%);border:1px solid var(--line);border-radius:var(--rad-inner);padding:10px 14px}
 .sumgrid span{display:block;font-family:var(--font-mono);font-size:10px;text-transform:uppercase;letter-spacing:0.02em;color:var(--mut)}
 .sumgrid b{font-family:var(--font-mono);font-size:22px;font-weight:500}
 #exp{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px}
-#exp select{font-family:var(--font-mono);font-size:12px;padding:6px 10px;background:var(--obsidian);color:var(--fg)}
+#exp select{font-size:12px}
+.exp-btns{display:flex;gap:8px;width:100%;margin-top:8px}
 .keylist{display:grid;grid-template-columns:auto 1fr;gap:10px 18px;align-items:center;font-family:var(--font-mono);font-size:13px}
 #sensordlg{position:fixed;z-index:12;width:280px;padding:18px;display:flex;flex-direction:column;gap:8px}
 .sd-row{display:flex;justify-content:space-between;color:var(--mut);font-family:var(--font-mono);font-size:12px}.sd-row b{color:var(--fg);font-weight:400}
 #sensordlg .row{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
 #steps{position:fixed;top:0;right:0;bottom:0;width:min(92vw,420px);z-index:8;background:linear-gradient(180deg, #1d1d1d 0%, var(--card) 50%, #111111 100%);border-left:1px solid var(--line);padding:18px;display:flex;flex-direction:column;gap:8px}
-#steps h2{font-size:36px;display:flex;justify-content:space-between;align-items:center;color:var(--fg)}
+#steps h2{display:flex;justify-content:space-between;align-items:center;color:var(--fg)}
 #stl{overflow-y:auto;flex:1}
 .sr{display:grid;grid-template-columns:30px 60px 60px 1fr;gap:6px;padding:7px 8px;border-radius:8px;font-family:var(--font-mono);font-size:13px}
 .sr.zoned{background:color-mix(in srgb,var(--step-zone) 16%,transparent);box-shadow:inset 3px 0 0 var(--step-zone)}
@@ -238,9 +252,8 @@ body.landing #land{display:flex}
 .sr.zoned.cur{background:linear-gradient(180deg, rgba(25,208,232,.12) 0%, rgba(6,47,52,.28) 100%),color-mix(in srgb,var(--step-zone) 18%,transparent);box-shadow:inset 3px 0 0 var(--step-zone)}
 .sr.done{opacity:.45}.sr small{display:block;font-family:var(--font-mono);color:var(--mut);font-size:11px}
 #stopdlg{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:9;align-items:center;justify-content:center;flex-direction:column;gap:24px}
-#stopdlg h2{font:400 italic clamp(48px, 5vw, 64px) var(--font-serif);color:var(--fg);letter-spacing:-0.03em}
 #stopdlg .row{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
-#stopdlg .big{height:64px;font-size:14px;padding:0 28px}
+#stopdlg .big,#cfmdlg .big{min-height:48px;padding:0 28px}
 
 /* ---------- smale skjermer */
 @media (max-width:900px){
@@ -491,14 +504,13 @@ body.analysis-open { overflow: hidden; }
 
 #workoutLibraryDialog{z-index:30}
 #workoutLibraryDialog .library-box{width:min(1000px,96vw);max-width:1000px;max-height:92vh;display:flex;flex-direction:column;overflow:hidden}
-#workoutLibraryDialog h2{font-size:36px;margin-bottom:0}
 .library-tabs{display:flex;gap:8px;border-bottom:1px solid var(--line);padding-bottom:10px}
 .library-tab{border:1px solid var(--line);border-radius:999px;background:var(--obsidian);padding:9px 15px;color:var(--mut);cursor:pointer;font:12px var(--font-mono)}
 .library-tab.active{color:var(--fg);border-color:var(--cyan);background:rgba(25,208,232,.1)}
 .library-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--mut);font-size:11px}
 .library-toolbar span{flex:1;min-width:180px}
 .workout-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;overflow:auto;min-height:180px;max-height:58vh;padding:2px}
-.workout-card{display:flex;flex-direction:column;gap:8px;text-align:left;min-width:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(180deg,#1c1c1c,#101010);color:var(--fg);cursor:pointer}
+.workout-card{display:flex;flex-direction:column;gap:8px;text-align:left;min-width:0;padding:12px;border:1px solid var(--line);border-radius:var(--rad-inner);background:linear-gradient(180deg,#1c1c1c,#101010);color:var(--fg);cursor:pointer}
 .workout-card:hover{border-color:var(--cyan);background:linear-gradient(180deg,rgba(25,208,232,.12),#101010)}
 .workout-card:disabled{cursor:default;opacity:.55}
 .workout-card strong{font:500 12px/1.35 var(--font-mono);overflow-wrap:anywhere}
@@ -508,11 +520,11 @@ body.analysis-open { overflow: hidden; }
 .workout-empty{grid-column:1/-1;color:var(--mut);font:12px var(--font-mono);padding:24px;text-align:center}
 #intervalsDialog{position:fixed;inset:0;z-index:40;background:#000b;display:flex;align-items:center;justify-content:center;padding:20px}
 #intervalsDialog[hidden]{display:none}
-#intervalsDialog .intervals-box{width:min(460px,100%);background:linear-gradient(180deg,#242424,#111);border:1px solid var(--line-hi);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 70px #000a}
-#intervalsDialog h2{font-size:28px}
-#intervalsDialog p{font-size:12px;color:var(--mut);line-height:1.5}
+#intervalsDialog .intervals-box{width:min(460px,100%);padding:24px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 70px #000a}
+#intervalsDialog h2{margin-bottom:0}
+#intervalsDialog p{font:14px/1.5 var(--font-body);color:var(--mut)}
 #intervalsDialog label{font-size:11px;color:var(--mut);text-transform:uppercase}
-#intervalsApiKey{width:100%;padding:10px;background:#080808;color:var(--fg);font:13px var(--font-mono);border:1px solid var(--line);border-radius:8px}
+#intervalsApiKey{width:100%;min-height:40px;font-size:13px}
 #intervalsActions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 #intervalsSaveStatus{font-size:11px;color:var(--mut);min-height:16px}
 @media(max-width:760px){.workout-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -522,19 +534,21 @@ body.analysis-open { overflow: hidden; }
 <div id="warn">Web Bluetooth mangler i denne visningen – åpne i Chrome (Mac/PC) eller Bluefy (iPad) for sensortilkobling.</div>
 <header>
  <span class="brand">Innesykkel</span>
- <button class="conn" id="bBack" hidden style="min-width:0"><span><b>← Modus</b></span></button>
+ <button class="conn tool" id="bBack" hidden><span><b>← Modus</b></span></button>
  <button class="conn" data-k="trainer" aria-label="Kickr Core: trykk for å koble til eller frakoble"><i></i><span><b>Kickr Core</b><small>Ikke tilkoblet</small></span></button>
  <button class="conn" data-k="power" aria-label="Wattpedaler: trykk for å koble til eller frakoble"><i></i><span><b>Wattpedaler</b><small>Ikke tilkoblet</small></span></button>
  <button class="conn" data-k="hr" aria-label="Pulsbelte: trykk for å koble til eller frakoble"><i></i><span><b>Pulsbelte</b><small>Ikke tilkoblet</small></span></button>
  <button class="conn" data-k="core" aria-label="CORE-sensor: trykk for å koble til eller frakoble"><i></i><span><b>CORE</b><small>Ikke tilkoblet</small></span></button>
  <span id="toast"></span>
+ <div class="tools">
  <div class="set">
   <label>FTP <input id="ftp" type="number" min="50" max="600" value="300" aria-label="FTP i watt"> W</label>
   <label>Maks puls <input id="maxHrSet" type="number" min="80" max="230" value="188" aria-label="Maksimal puls"> bpm</label>
-  <label class="file" id="fileLbl" hidden>Last økt (.zwo / .mrc)<input id="file" type="file"></label>
+  <label class="file" id="fileLbl" title="Last økt fra .zwo- eller .mrc-fil" hidden>Last økt<input id="file" type="file"></label>
  </div>
- <button class="conn" id="bIntervals" style="min-width:0;justify-content:center"><b>Øktbibliotek</b></button>
- <button class="conn" id="bKeys" title="Hurtigtaster (?)" style="min-width:0;justify-content:center"><b>?</b></button>
+ <button class="conn tool" id="bIntervals"><b>Øktbibliotek</b></button>
+ <button class="conn tool" id="bKeys" title="Hurtigtaster (?)"><b>?</b></button>
+ </div>
 </header>
 <div id="land">
  <div id="recov" hidden><div><b id="recovT">Uferdig økt funnet</b><div class="mut" id="recovS"></div></div><button class="big go" id="recovYes">Gjenopprett og fortsett</button><button class="big" id="recovNo">Slett</button></div>
@@ -551,7 +565,7 @@ body.analysis-open { overflow: hidden; }
    <div class="t" id="wt">
      <div class="th"><span class="wl"><span id="wtl">Watt · 5 s snitt</span><i class="chip off" id="wchip">Fri giring</i></span><em id="tgtl">Mål 0</em></div>
      <strong id="w3s">0</strong>
-     <div id="hrstat" hidden><span id="hrstxt"></span><span id="hrcontrol" aria-live="off"></span><span id="hrshadow" aria-live="off"></span><button class="conn" id="hrToggle" style="min-width:0;min-height:30px;padding:2px 10px">⚙ Innstillinger</button></div>
+     <div id="hrstat" hidden><span id="hrstxt"></span><span id="hrcontrol" aria-live="off"></span><span id="hrshadow" aria-live="off"></span><button class="conn" id="hrToggle" style="height:32px">⚙ Innstillinger</button></div>
      <div class="zonebar" id="wz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
    </div>
    <div class="t">
@@ -573,8 +587,8 @@ body.analysis-open { overflow: hidden; }
    </div>
   </section>
   <div class="clks">
-   <div class="clk" id="clkI"><span id="ivtl">Rundetid</span><b id="ivt">00:00</b></div>
-   <div class="clk"><span id="totl">Tid totalt</span><b id="tot">00:00</b></div>
+   <div class="clk" id="clkI"><span id="ivtl">Rundetid</span><div class="cv"><b id="ivt">00:00</b><span id="ivn"></span></div></div>
+   <div class="clk"><span id="totl">Tid totalt</span><div class="cv"><b id="tot">00:00</b><span id="totn"></span></div></div>
   </div>
   <div id="chartwrap"><canvas id="tl" role="img" aria-label="Tidsdiagram over økten"></canvas><button class="big go" id="pick" hidden>Velg øktfil (.zwo / .mrc)</button><div id="legend" hidden>
  <span><svg width="16" height="12"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#19d0e8" stop-opacity=".9"/><stop offset="1" stop-color="#062f34" stop-opacity=".5"/></linearGradient></defs><rect x="1" y="1" width="14" height="10" rx="2" fill="url(#lg)"/></svg>ERG-steg</span>
@@ -634,7 +648,7 @@ body.analysis-open { overflow: hidden; }
 <div id="sumdlg" class="modal" hidden><div class="mbox">
  <h2>Økten er ferdig</h2>
  <div class="sumgrid" id="sumgrid"></div>
- <div id="exp"><label class="vg" title="Legg inn en syntetisk GPS-rute i FIT-filen og merk økten som Virtual"><input type="checkbox" id="vGps"> Virtuell GPS</label><label class="vg" title="Merk FIT-filen som opptatt på en Garmin Edge 840 (kan gi treningseffekt og belastning i Garmin Connect)"><input type="checkbox" id="vEdge"> Garmin Edge 840</label><select id="vRoute" title="Form på den virtuelle GPS-ruten"><option value="loop">Rute: slynge</option><option value="circle">Rute: sirkel</option><option value="profile">Rute: øktprofil</option></select><button class="big" id="bFit" title="FIT med kjernetemperatur">FIT</button><button class="big" id="bTcx">TCX</button><button class="big" id="bCsv" title="Streams-CSV for Intervals.icu">CSV</button></div>
+ <div id="exp"><label class="vg" title="Legg inn en syntetisk GPS-rute i FIT-filen og merk økten som Virtual"><input type="checkbox" id="vGps"> Virtuell GPS</label><label class="vg" title="Merk FIT-filen som opptatt på en Garmin Edge 840 (kan gi treningseffekt og belastning i Garmin Connect)"><input type="checkbox" id="vEdge"> Garmin Edge 840</label><select id="vRoute" title="Form på den virtuelle GPS-ruten"><option value="loop">Rute: slynge</option><option value="circle">Rute: sirkel</option><option value="profile">Rute: øktprofil</option></select><div class="exp-btns"><button class="big" id="bFit" title="FIT med kjernetemperatur">FIT</button><button class="big" id="bTcx">TCX</button><button class="big" id="bCsv" title="Streams-CSV for Intervals.icu">CSV</button></div></div>
  <div class="row"><button class="big" id="sumClose">Lukk</button></div>
 </div></div>
 <div id="keysdlg" class="modal" hidden><div class="mbox">
@@ -659,15 +673,15 @@ body.analysis-open { overflow: hidden; }
  <div class="sd-row"><span>CORE rådata</span><b id="sdRaw">–</b></div>
  <div class="row"><button class="big" id="sdClose">Lukk</button><button class="big st" id="sdOff">Koble fra sensor</button></div>
 </div>
-<aside id="steps" hidden aria-label="Steg i økten"><h2><span>Steg i økten</span><button class="big" id="stClose" style="font-size:12px;min-width:0;padding:4px 12px;min-height:32px">Lukk</button></h2><div id="stl"></div></aside>
-<div id="helpdlg" class="modal" hidden><div class="mbox"><b>Slik fungerer Puls-ERG</b><ol>
+<aside id="steps" hidden aria-label="Steg i økten"><h2><span>Steg i økten</span><button class="big" id="stClose">Lukk</button></h2><div id="stl"></div></aside>
+<div id="helpdlg" class="modal" hidden><div class="mbox"><h2>Slik fungerer Puls-ERG</h2><ol>
  <li><b>Oppvarming:</b> Fast watt valgt i innstillingene. Du kan justere med ±5 W.</li>
  <li><b>Regulering:</b> Auto sikter mot midten av pulsbåndet. Vanlige justeringer skjer tidligst hvert 10. sekund. Målt puls over taket kan utløse vern etter 5 sekunder. En trendprognose kan bremse økning eller gi et lite kutt når målt puls støtter det.</li>
  <li><b>Signaltap:</b> Wattmålet holdes når pulsmålingen er utdatert. Varsel vises etter 10 sekunder uten puls. Korte hull bevarer historikken.</li>
  <li><b>Wattområdet:</b> I reguleringsfasen begrenses ERG-settpunktet til valgt prosent av FTP, inkludert wattkorreksjonen.</li>
  <li><b>Visning:</b> Pulsprognosen bruker kort trend. Regresjon for 30 sekunder fram logges separat til sammenligning og styrer ikke watten.</li>
  <li><b>Regulator:</b> Auto regulerer mot båndet. Varsel og Av holder det manuelle wattmålet.</li></ol>
- <button class="big go" id="helpOk" style="font-size:13px;min-height:40px">Skjønner</button></div></div>
+ <div class="row"><button class="big go" id="helpOk">Skjønner</button></div></div></div>
 
 <section id="analysisPage" aria-label="Treningsanalyse">
   <div class="an-head">
@@ -738,10 +752,10 @@ body.analysis-open { overflow: hidden; }
  </div>
 </div>
 <div id="cfmdlg" role="dialog" aria-modal="true" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:10;align-items:center;justify-content:center;flex-direction:column;gap:18px">
- <div id="cfmtxt" style="font:400 italic clamp(32px, 4vw, 48px) var(--font-serif);max-width:80%;text-align:center"></div>
+ <div id="cfmtxt" style="max-width:80%;text-align:center"></div>
  <div style="display:flex;gap:12px">
-  <button class="big go" id="cfmYes" style="min-height:48px;padding:0 28px">Ja</button>
-  <button class="big" id="cfmNo" style="min-height:48px;padding:0 28px">Nei</button>
+  <button class="big go" id="cfmYes">Ja</button>
+  <button class="big" id="cfmNo">Nei</button>
  </div>
 </div>
 <div id="workoutLibraryDialog" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="workoutLibraryTitle">
@@ -1512,6 +1526,7 @@ function lapMetrics(points,startReal,endReal){
 }
 
 /* ---------- Hovedtick ---------- */
+const POST_MIN_PCT=40;
 function tick(){
  if(S.state==='running'){
   if(S.armed){
@@ -1529,11 +1544,14 @@ function tick(){
   const t=S.el;
   let i=-1,o=null;
   if(S.iv.length){i=S.iv.findIndex(x=>t>=x.s&&t<x.s+x.d);if(i>=0)o=S.iv[i]}
-  const post=S.kind==='workout'&&S.iv.length>0&&t>=S.total;
+  const post=S.kind!=='hr'&&S.iv.length>0&&t>=S.total;
   if(post&&!S.post){
-   S.post=true;const last=[...S.iv].reverse().find(x=>!x.free);
-   if(last)S.fixW=Math.round(S.ftp*(last.p1!=null?last.p1:last.p)/100*S.scale/100);
-   setErgBtn(true);S.wasFree=true;toast(`Programmet er ferdig – fortsetter ERG på ${S.fixW} W. Trykk Stopp når du er ferdig.`);
+   S.post=true;const last=[...S.iv].reverse().find(x=>!x.free&&(x.p1??x.p)>0);
+   /* En nedtrapping kan ende nær 0 W; da holdes minst POST_MIN_PCT av FTP. */
+   if(last){const pct=last.p1??last.p,held=last.rp&&last.p1<last.p0?Math.max(pct,POST_MIN_PCT):pct;S.fixW=Math.round(S.ftp*held/100*S.scale/100)}
+   setErgBtn(true);S.wasFree=true;
+   closeLap();S.lapSeq++;lapStart(S.freeLap||0);ui();
+   toast(`Programmet er ferdig – fortsetter ERG på ${S.fixW} W. Trykk Stopp når du er ferdig.`);
   }
   const fr=!o||!!o.free;
   if(S.kind==='workout'&&!S.post&&fr!==S.wasFree){
@@ -1543,7 +1561,7 @@ function tick(){
   }
   S.i=i;
   const blockId=o?o.b:null;
-  if(S.lastBlock!==blockId){
+  if(S.lastBlock!==blockId&&!S.post){
    S.pmOffsets||=[];
    S.off=o&&!o.free&&o.p0===o.p1
     ?(S.pmOffsets.find(v=>Math.abs(v.target-S.ftp*o.p0/100*S.scale/100)<=PM_CACHE_TOLERANCE_W)?.offset??0):0;
@@ -1711,29 +1729,34 @@ function fxLabel(){
  if(S.kind==='hr'){
   const isWarm=S.hrPhase==='warm'||(S.hrPhase==null&&HC.warm>0);
   const lo=S.ftp*HC.lo/100,hi=S.ftp*HC.hi/100,w0=S.ftp*HC.wp/100;
-  if(isWarm){
-   L.textContent='Oppv.watt';up.text='+5 W';dn.text='−5 W';
+  if(S.hrPhase==='done'){
+   L.textContent='Målwatt';up.textContent='+5 W';dn.textContent='−5 W';
+   val.textContent=Math.round(S.hrW)+' W';
+  }else if(isWarm){
+   L.textContent='Oppv.watt';up.textContent='+5 W';dn.textContent='−5 W';
    val.textContent=Math.round(S.warmW??w0)+' W';
   }else if(HC.mode==='auto'){
-   L.textContent='Pulstak';up.text='+1';dn.text='−1';
+   L.textContent='Pulstak';up.textContent='+1';dn.textContent='−1';
    val.textContent=HC.cap+' bpm';
   }else{
-   L.textContent='Målwatt';up.text='+5 W';dn.text='−5 W';
+   L.textContent='Målwatt';up.textContent='+5 W';dn.textContent='−5 W';
    val.textContent=Math.round(S.hrW??clamp(w0,lo,hi))+' W';
   }
  }else if(S.erg){
-  L.textContent='Målwatt';up.text='+5 W';dn.text='−5 W';
+  L.textContent='Målwatt';up.textContent='+5 W';dn.textContent='−5 W';
   val.textContent=Math.round(S.fixW)+' W';
  }else{
-  L.textContent='Stigning';up.text='+0.5%';dn.text='−0.5%';
-  val.text=(S.grade>0?'+':'')+S.grade.toFixed(1)+'%';
+  L.textContent='Stigning';up.textContent='+0.5%';dn.textContent='−0.5%';
+  val.textContent=(S.grade>0?'+':'')+S.grade.toFixed(1)+'%';
  }
 }
 function fx(d){
  if(S.kind==='hr'){
   const lo=S.ftp*HC.lo/100,hi=S.ftp*HC.hi/100,w0=S.ftp*HC.wp/100;
   const isWarm=S.hrPhase==='warm'||(S.hrPhase==null&&HC.warm>0);
-  if(isWarm){
+  if(S.hrPhase==='done'){
+   S.hrW=clamp(S.hrW+d,30,2000);
+  }else if(isWarm){
    S.warmW=clamp((S.warmW??w0)+d,S.ftp*.25,hi);
   }else if(HC.mode==='auto'){
    HC.cap=clamp(HC.cap+(d>0?1:-1),80,210);hcSave();
@@ -1833,14 +1856,16 @@ function render(){
   let pulse=false;
   if(S.iv.length&&S.el<S.total){
    const o=S.iv[Math.max(0,Math.min(S.i,S.iv.length-1))],b=S.blocks[o.b],nx=S.iv.find(x=>x.s>=b.e),nb=nx?S.blocks[nx.b]:null;
-   $3('ivtl').textContent='Steg igjen ('+wOf(o)+')'+(nx?' · Neste: '+wOf(nx)+' · '+fmt(nb.e-nb.s):' · siste steg');
+   $3('ivtl').textContent='Steg igjen ('+wOf(o)+')';
+   $3('ivn').textContent=nx?'Neste: '+wOf(nx)+' · '+fmt(nb.e-nb.s):'Siste steg';
    $3('ivt').textContent=fmt(b.e-S.el);
-   $3('totl').textContent='Tid syklet · prog. igjen '+fmt(S.total-S.el);$3('tot').textContent=fmt(S.realEl);
+   $3('totl').textContent='Tid syklet';$3('totn').textContent='Prog. igjen '+fmt(S.total-S.el);$3('tot').textContent=fmt(S.realEl);
    pulse=S.state==='running'&&b.e-S.el>0&&b.e-S.el<=5;
   }else{
    $3('ivtl').textContent=S.post?'Etter programmet · rundetid':'Rundetid';
    $3('ivt').textContent=S.lap?fmt(S.realEl-S.lap.startReal):'00:00';
    $3('totl').textContent='Tid syklet';$3('tot').textContent=fmt(S.realEl);
+   $3('ivn').textContent=$3('totn').textContent='';
   }
   $3('clkI').classList.toggle('pulse',pulse);$3('wt').classList.toggle('pulse',pulse)}
 
@@ -2299,7 +2324,10 @@ function hrTick(newSec,hr){
   }
  }else{S.hrMissingSince=null;S.hrMissingWarned=false}
  if(S.hrPhase==='warm'&&re>=HC.warm*60){S.hrPhase='reg';S.hrLastAdj=re;S.hrW=clamp(S.warmW,lo,hi);S.hrW0=S.hrW;closeLap();S.lapSeq++;lapStart(S.freeLap||0)}
- if(S.hrPhase==='cool'&&re-S.coolT0>=HC.cool*60){finish();return true}
+ if(S.hrPhase==='cool'&&re-S.coolT0>=HC.cool*60){
+  S.hrPhase='done';S.hrW=S.ftp*HC.lo*.85/100;closeLap();S.lapSeq++;lapStart(S.freeLap||0);ui();
+  toast(`Nedkjøringen er ferdig – fortsetter på ${Math.round(S.hrW)} W. Trykk Stopp når du er ferdig.`);
+ }
  const fast=hr!=null?hrMeanSince(S.hrb,re,8,5,3):null;
  const last5=hr!=null?hrMeanSince(S.hrb,re,5.5,4,2.5):null;
  const recent=hr!=null?hrMeanSince(S.hrb,re,10,7,5):null;
@@ -2355,7 +2383,7 @@ function hrTick(newSec,hr){
    else if(fast>HC.cap&&S.hrW<=lo+.5){S.hrAction=4;S.hrReason=6}
   }
  }
- S.hrW=clamp(S.hrW,lo,hi);
+ if(S.hrPhase!=='done')S.hrW=clamp(S.hrW,lo,hi);
  S.hrT=S.hrPhase==='warm'?S.warmW:S.hrPhase==='cool'?S.ftp*HC.lo*.85/100:S.hrW;
  S.tgt=S.hrT;return false;
 }
@@ -2369,6 +2397,7 @@ function hrUi(){
  if(S.armed)m='Venter på første tråkk …';
  else if(S.state==='idle'||S.hrPhase==null)m=`Klar · oppvarming ${HC.warm} min på ${Math.round(S.warmW??(S.ftp*HC.wp/100))} W, deretter ${cl}–${HC.cap} bpm`;
  else if(S.hrPhase==='warm')m=`Oppvarming · ${fmt(HC.warm*60-S.realEl)} igjen · fast ${W} W`;
+ else if(S.hrPhase==='done')m=`Nedkjøring ferdig · ${W} W · trykk Stopp for å avslutte`;
  else if(S.hrPhase==='cool')m=`Nedkjøring · ${fmt(HC.cool*60-(S.realEl-S.coolT0))} igjen · ${W} W`;
  else{
   const measured=S.hrFast,valid=fresh('hr','hr')!=null;

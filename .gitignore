@@ -3,8 +3,8 @@ dist/
 .DS_Store
 *.log
 *.tmp
-assets/innesykkel.iconset/
-assets/.innesykkel-icon.png
+build/icon.iconset/
+build/.icon.png
 .env
 .env.*
 *.p12

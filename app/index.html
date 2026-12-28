@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<title>Innesykkel</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+ <span class="brand">Innesykkel</span>
+ <button class="conn tool" id="bBack" hidden><span><b>← Modus</b></span></button>
+ <button class="conn" data-k="trainer" aria-label="Trener: trykk for å koble til eller frakoble"><i></i><span><b>Trener</b><small>Ikke tilkoblet</small></span></button>
+ <button class="conn" data-k="power" aria-label="Wattpedaler: trykk for å koble til eller frakoble"><i></i><span><b>Wattpedaler</b><small>Ikke tilkoblet</small></span></button>
+ <button class="conn" data-k="hr" aria-label="Pulsbelte: trykk for å koble til eller frakoble"><i></i><span><b>Pulsbelte</b><small>Ikke tilkoblet</small></span></button>
+ <button class="conn" data-k="core" aria-label="CORE: trykk for å koble til eller frakoble"><i></i><span><b>CORE</b><small>Ikke tilkoblet</small></span></button>
+ <div class="tools">
+  <button class="conn tool" id="bHistory"><b>Historikk</b></button>
+  <button class="conn tool" id="bIntervals"><b>Øktbibliotek</b></button>
+  <button class="conn tool" id="bSettings" title="Innstillinger" aria-label="Innstillinger"><b>⚙</b></button>
+  <button class="conn tool" id="bKeys" title="Hurtigtaster (?)" aria-label="Hurtigtaster"><b>?</b></button>
+ </div>
+</header>
+<div id="land">
+ <div id="recov" hidden><div><b id="recovT">Uferdig økt funnet</b><div class="mut" id="recovS"></div></div><button class="big go" id="recovYes">Gjenopprett og fortsett</button><button class="big" id="recovNo">Slett</button></div>
+ <h1>Velg modus</h1>
+ <div class="cards">
+  <button class="card" data-kind="free"><h3>Fri tur</h3><p>Sykle fritt, eller sett en fast watt. Kurver for watt og puls.</p></button>
+  <button class="card" data-kind="workout"><h3>Treningsøkt</h3><p>Velg fra øktbiblioteket eller en .zwo- eller .mrc-fil. Intervaller, hopp og stegliste.</p></button>
+  <button class="card" data-kind="hr"><h3>Puls-ERG</h3><p>Hold pulsen under et tak. Watten justeres sakte innenfor et område du velger.</p></button>
+ </div>
+ <p>Koble til sensorene øverst først. Du kan bytte modus før en økt starter, ikke midt i en økt.</p></div>
+<div class="mid">
+ <div class="left">
+  <section class="tiles">
+   <div class="t" id="wt">
+     <div class="th"><span class="wl"><span id="wtl">Watt · 5 s snitt</span><i class="chip off" id="wchip">Fri giring</i></span><em id="tgtl">Mål 0</em></div>
+     <strong id="w3s">0</strong>
+     <div id="hrstat" hidden><span id="hrhead"></span><details id="hrmore"><summary>Detaljer</summary><span id="hrstxt"></span><span id="hrcontrol"></span><span id="hrshadow"></span></details><button class="conn" id="hrToggle" style="height:32px">⚙ Innstillinger</button></div>
+     <div class="zonebar" id="wz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+   </div>
+   <div class="t">
+     <div class="th"><span>Puls</span><em>Maks <b id="hrmax">0</b> · <b id="hrz">0%</b></em></div>
+     <strong id="hr">0</strong>
+     <div class="zonebar" id="hz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+   </div>
+   <div class="t"><div class="th"><span>Kadens</span><em id="spd">0.0 km/t</em></div><strong id="cad">0</strong></div>
+   <div class="t"><div class="th"><span>Core °C</span><em>Hud <b id="skin">0.0</b> °C</em></div><strong id="core">0.0</strong></div>
+   <div class="t" id="sumT"><div class="th"><span>Økten</span></div>
+    <div class="ministats sum">
+     <div><span>Km</span><b id="sDist">0.00</b></div>
+     <div><span>kJ</span><b id="sKj">0</b></div>
+     <div><span>NP</span><b id="sNp">–</b></div>
+     <div><span>EF</span><b id="sEf">0.00</b></div>
+     <div><span>TSS</span><b id="sTss">–</b></div>
+     <div><span>Snittpuls</span><b id="sAh">0</b></div>
+    </div>
+   </div>
+  </section>
+  <div class="clks">
+   <div class="clk" id="clkI"><span id="ivtl">Rundetid</span><div class="cv"><b id="ivt">00:00</b><span id="ivn"></span></div></div>
+   <div class="clk"><span>Tid syklet</span><div class="cv"><b id="tot">00:00</b><span id="totn"></span></div></div>
+  </div>
+  <div id="chartwrap"><canvas id="tl" role="img" aria-label="Tidsdiagram over økten"></canvas><button class="big go" id="pick" hidden>Velg øktfil (.zwo / .mrc)</button><div id="legend" hidden>
+ <b id="wname"></b>
+ <span><svg width="16" height="12"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#19d0e8" stop-opacity=".9"/><stop offset="1" stop-color="#062f34" stop-opacity=".5"/></linearGradient></defs><rect x="1" y="1" width="14" height="10" rx="2" fill="url(#lg)"/></svg>ERG-steg</span>
+ <span><svg width="16" height="12"><defs><pattern id="hp" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#5A6266"/><line x1="0" y1="0" x2="0" y2="5" stroke="#000000" stroke-width="2"/></pattern></defs><rect x="1" y="1" width="14" height="10" rx="2" fill="url(#hp)"/></svg>Fri giring</span>
+ <span><svg width="16" height="12"><rect x="1" y="1" width="14" height="10" rx="2" fill="#369E9A" fill-opacity=".5"/><line x1="1" y1="4" x2="15" y2="4" stroke="#fff"/><line x1="1" y1="8" x2="15" y2="8" stroke="#fff"/></svg>Område</span>
+ <span><svg width="20" height="12"><line x1="1" y1="6" x2="19" y2="6" stroke="#ffffff" stroke-opacity=".35" stroke-dasharray="4 3"/></svg>FTP</span>
+ <span><svg width="20" height="12"><line x1="1" y1="6" x2="19" y2="6" stroke="#fff" stroke-width="2"/></svg>Watt</span><span><svg width="20" height="12"><line x1="1" y1="6" x2="19" y2="6" stroke="#AD5358" stroke-width="2"/></svg>Puls</span>
+</div><div id="tip"></div></div>
+ </div>
+ <aside id="lp" aria-label="Rundeliste">
+  <div class="lr h"><span>#</span><span>Tid</span><span>Watt</span><span>Puls</span><span>Kad</span><span>Maks</span><span title="Snittpuls siste 20 % av runden">Slutt</span><span>EF</span></div>
+  <div id="lrows"></div>
+ </aside>
+</div>
+<section class="bar">
+ <div class="ctr">
+  <div class="grp" id="grpScale" aria-label="Intensitetsskala">
+   <span class="glbl">Skala</span>
+   <button class="big" id="dn" aria-label="Reduser intensitet">−</button>
+   <val id="scl">100%</val>
+   <button class="big" id="up" aria-label="Øk intensitet">+</button>
+  </div>
+  <div class="grp" id="grpFix">
+   <span class="glbl" id="fxlbl">Målwatt</span>
+   <button class="big" id="fDn">−5 W</button>
+   <val id="fixw">0 W</val>
+   <button class="big" id="fUp">+5 W</button>
+  </div>
+  <button class="big" id="bErg">ERG på</button>
+  <button class="big" id="bLap" title="Marker runde (L)">Runde</button>
+  <button class="big" id="bSkip" title="Hopp til neste intervall" disabled>Hopp ⏭</button>
+  <button class="big" id="bSteps" hidden>Steg ☰</button>
+  <button class="big" id="bCool" hidden>Nedkjøring</button>
+  <button class="big" id="bAnalysis" title="Treningsanalyse (A)">Analyse</button>
+ </div>
+ <div class="rt">
+  <button class="big" id="bExp" hidden>Eksport</button>
+  <button class="big go" id="bGo">Start</button>
+  <button class="big pa" id="bPa" disabled>Pause</button>
+  <button class="big st" id="bSt" disabled>Stopp</button>
+ </div>
+</section>
+
+<aside id="steps" hidden aria-label="Steg i økten"><h2><span>Steg i økten</span><button class="big" id="stClose">Lukk</button></h2><div id="stl"></div></aside>
+<div id="sensordlg" popover>
+ <b id="sdName"></b>
+ <div class="sd-row"><span>Batteri</span><b id="sdBat"></b></div>
+ <div class="sd-row"><span>Pakker</span><b id="sdPk"></b></div>
+ <div class="sd-row"><span>Siste signal</span><b id="sdLast"></b></div>
+ <div class="sd-row"><span>CORE rådata</span><b id="sdRaw">–</b></div>
+ <div class="row"><button class="big" id="sdForget" title="Ikke koble til denne automatisk igjen">Glem</button><button class="big st" id="sdOff">Koble fra</button></div>
+</div>
+
+<dialog id="analysisPage" aria-label="Treningsanalyse" tabindex="-1" autofocus>
+  <div class="an-head">
+    <div>
+      <h1>Treningsanalyse</h1>
+      <div class="an-sub" id="anStatus">Sanntidsanalyse.</div>
+    </div>
+    <button class="big" id="anClose">Tilbake til økten</button>
+  </div>
+
+  <!-- Rad 1: Watt og arbeid i full bredde -->
+  <div class="an-group">
+    <div class="an-group-title">Watt og arbeid</div>
+    <div class="an-group-grid" id="anPowerMetrics" style="--cols:10"></div>
+  </div>
+
+  <div class="an-group">
+    <div class="an-group-title">Rullerende best efforts</div>
+    <div class="an-best-grid" id="anBestEfforts"></div>
+  </div>
+
+  <!-- Rad 2: Puls og Økt side om side (5 kolonner i Økt for Kadens + Torque + Tid) -->
+  <div class="an-mid-groups">
+    <div class="an-group hr-grp">
+      <div class="an-group-title">Puls</div>
+      <div class="an-group-grid" id="anHrMetrics" style="--cols:4"></div>
+    </div>
+    <div class="an-group sess-grp">
+      <div class="an-group-title">Økt</div>
+      <div class="an-group-grid" id="anSessMetrics" style="--cols:5"></div>
+    </div>
+  </div>
+
+  <!-- Rad 3: Wattsoner -->
+  <div class="an-zones-grid" id="anZones"></div>
+
+  <!-- Rad 4: Detaljbokser -->
+  <div class="an-bottom-grid">
+    <div class="an-panel">
+      <h2>Temperatur og HSI</h2>
+      <div id="anTemps"></div>
+      <canvas id="anHsi"></canvas>
+    </div>
+
+    <div class="an-panel">
+      <h2>Pulsdrift og Balanse</h2>
+      <div id="anDrift"></div>
+    </div>
+
+    <div class="an-panel">
+      <h2>Sone 2 (1. vs 2. halvdel)</h2>
+      <div id="anHalves"></div>
+    </div>
+
+    <div class="an-panel">
+      <h2>Korrelasjoner (r)</h2>
+      <div id="anRelations"></div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="settingsdlg"><div class="mbox">
+ <h2>Innstillinger</h2>
+ <div id="appset">
+  <span>FTP</span><span><input id="ftp" type="number" min="50" max="600" aria-label="FTP i watt"> W</span>
+  <span>Maks puls</span><span><input id="maxHrSet" type="number" min="80" max="230" aria-label="Maksimal puls"> bpm</span>
+  <span>Autopause når du slutter å tråkke</span><span><input id="autoPause" type="checkbox" aria-label="Autopause"></span>
+ </div>
+ <div class="row"><button class="big" data-close>Lukk</button></div>
+</div></dialog>
+<dialog id="hrdlg"><div class="mbox">
+ <h2>Puls-ERG</h2>
+<div id="hrset">
+  <span>Pulstak</span><span><input id="hrCap" type="number" min="80" max="210"> bpm</span>
+  <span>Båndbredde</span><span><input id="hrBand" type="number" min="2" max="15"> bpm → bånd <b id="hBand"></b></span>
+  <span>Wattområde</span><span><input id="wLo" type="number" min="30" max="120">–<input id="wHi" type="number" min="35" max="150"> % FTP = <b id="wRange"></b></span>
+  <span>Oppvarming</span><span><input id="hrWarm" type="number" min="0" max="60"> min på <input id="wWarm" type="number" min="25" max="100"> % FTP</span>
+  <span>Nedkjøring (0 = av)</span><span><input id="hrCool" type="number" min="0" max="30"> min</span>
+  <span>Regulator</span><span><select id="hrMode"><option value="auto">Auto</option><option value="warn">Varsel</option><option value="off">Av</option></select></span>
+ </div>
+ <div class="row"><button class="big" id="hrHelp">? Hjelp</button><button class="big go" data-close>Ferdig</button></div>
+</div></dialog>
+<dialog id="helpdlg"><div class="mbox">
+ <h2>Slik fungerer Puls-ERG</h2>
+<ol>
+ <li><b>Oppvarming:</b> Fast watt valgt i innstillingene. Du kan justere med ±5 W.</li>
+ <li><b>Regulering:</b> Auto sikter mot midten av pulsbåndet. Vanlige justeringer skjer tidligst hvert 10. sekund. Målt puls over taket kan utløse vern etter 5 sekunder. En trendprognose kan bremse økning eller gi et lite kutt når målt puls støtter det.</li>
+ <li><b>Signaltap:</b> Wattmålet holdes når pulsmålingen er utdatert. Varsel vises etter 10 sekunder uten puls. Korte hull bevarer historikken.</li>
+ <li><b>Wattområdet:</b> I reguleringsfasen begrenses ERG-settpunktet til valgt prosent av FTP, inkludert wattkorreksjonen.</li>
+ <li><b>Visning:</b> Pulsprognosen bruker kort trend. Regresjon for 30 sekunder fram logges separat til sammenligning og styrer ikke watten.</li>
+ <li><b>Regulator:</b> Auto regulerer mot båndet. Varsel og Av holder det manuelle wattmålet.</li></ol>
+ <div class="row"><button class="big go" data-close>Skjønner</button></div>
+</div></dialog>
+<dialog id="keysdlg"><div class="mbox">
+ <h2>Hurtigtaster</h2>
+ <div class="keylist">
+  <span><kbd>Mellomrom</kbd></span><span>Start / pause</span>
+  <span><kbd>L</kbd></span><span>Marker runde</span>
+  <span><kbd>N</kbd></span><span>Hopp til neste steg (trykk N igjen for å godkjenne)</span>
+  <span><kbd>E</kbd></span><span>ERG på / av</span>
+  <span><kbd>A</kbd></span><span>Vis / lukk analyse</span>
+  <span><kbd>←</kbd><kbd>→</kbd></span><span>Intensitet (skala) i treningsøkt</span>
+  <span><kbd>?</kbd></span><span>Denne oversikten</span>
+  <span><kbd>Esc</kbd></span><span>Lukk vindu</span>
+ </div>
+ <div class="row"><button class="big" data-close>Lukk</button></div>
+</div></dialog>
+<dialog id="sumdlg"><div class="mbox">
+ <h2 id="sumTitle">Økten er ferdig</h2>
+ <div id="sumName"></div>
+ <div class="sumgrid" id="sumgrid"></div>
+ <div id="exp"><label class="vg" title="Legg inn en syntetisk GPS-rute i FIT-filen og merk økten som Virtual"><input type="checkbox" id="vGps"> Virtuell GPS</label><label class="vg" title="Merk FIT-filen som opptatt på en Garmin Edge 840 (kan gi treningseffekt og belastning i Garmin Connect)"><input type="checkbox" id="vEdge"> Garmin Edge 840</label><select id="vRoute" title="Form på den virtuelle GPS-ruten"><option value="loop">Rute: slynge</option><option value="circle">Rute: sirkel</option><option value="profile">Rute: øktprofil</option></select><div class="exp-btns"><button class="big" id="bFit" title="FIT med kjernetemperatur">FIT</button><button class="big" id="bTcx">TCX</button><button class="big" id="bCsv" title="Streams-CSV for Intervals.icu">CSV</button></div></div>
+ <div id="sumSaved"></div>
+ <div class="row"><button class="big" id="sumReveal">Vis i Finder</button><button class="big" data-close>Lukk</button></div>
+</div></dialog>
+<dialog id="historyDialog"><div class="mbox">
+ <h2>Historikk</h2>
+ <div id="historyRows"></div>
+ <div class="row"><button class="big" id="historyFolder">Åpne FIT-mappen</button><button class="big" data-close>Lukk</button></div>
+</div></dialog>
+<dialog id="workoutLibraryDialog" aria-labelledby="workoutLibraryTitle">
+ <div class="mbox library-box">
+  <h2 id="workoutLibraryTitle">Øktbibliotek</h2>
+  <div class="library-tabs">
+   <button class="library-tab active" id="tabIntervals" aria-selected="true">Intervals Kalender</button>
+   <button class="library-tab" id="tabPresets" aria-selected="false">Forhåndslagrede økter</button>
+  </div>
+  <section id="intervalsLibraryPanel">
+   <div class="library-toolbar"><span id="intervalsMeta" aria-live="polite">Laster kalender …</span><button class="big" id="intervalsSync">Synkroniser</button><button class="big" id="intervalsCredentials">API-nøkkel</button></div>
+   <div class="workout-grid" id="intervalsCards"></div>
+  </section>
+  <section id="presetLibraryPanel" hidden>
+   <div class="library-toolbar"><span id="presetMeta">Laster øktbiblioteket …</span></div>
+   <div class="workout-grid" id="presetCards"></div>
+  </section>
+  <input id="file" type="file" accept=".zwo,.mrc" hidden>
+  <div class="row"><button class="big" id="openFile">Åpne .zwo / .mrc …</button><button class="big" data-close>Lukk</button></div>
+ </div>
+</dialog>
+<dialog id="intervalsDialog" aria-labelledby="intervalsTitle"><div class="mbox">
+  <h2 id="intervalsTitle">Intervals.icu</h2>
+  <p>Lim inn din personlige API-nøkkel fra Intervals.icu. Nøkkelen lagres kryptert i macOS nøkkellagring. Appen henter dagens plan og de neste 7 dagene, og utfører bare lesekall. Behandle API-nøkkelen som et passord.</p>
+  <label for="intervalsApiKey">Personlig API-nøkkel</label>
+  <input id="intervalsApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Lim inn API-nøkkel">
+  <div id="intervalsSaveStatus" aria-live="polite"></div>
+  <div class="row"><button class="big" id="intervalsRemove">Fjern nøkkel</button><button class="big" data-close>Lukk</button><button class="big go" id="intervalsSave">Lagre og synkroniser</button></div>
+</div></dialog>
+<dialog id="stopdlg" aria-label="Økt satt på pause">
+ <h2>Økten er satt på pause</h2>
+ <div class="row">
+  <button class="big go" id="dRes">Fortsett</button>
+  <button class="big st" id="dFin">Avslutt og lagre</button>
+  <button class="big" id="dNew">Ny økt (forkast)</button>
+ </div>
+</dialog>
+<dialog id="cfmdlg"><form method="dialog">
+ <div id="cfmtxt"></div>
+ <div class="row"><button class="big go" value="yes">Ja</button><button class="big" value="no" autofocus>Nei</button></div>
+</form></dialog>
+<div id="notices" popover="manual"></div>
+<script src="js/metrics.js"></script>
+<script src="js/core.js"></script>
+<script src="js/workouts.js"></script>
+<script src="js/export.js"></script>
+<script src="js/sensors.js"></script>
+<script src="js/hr.js"></script>
+<script src="js/session.js"></script>
+<script src="js/view.js"></script>
+<script src="js/analysis.js"></script>
+<script src="js/library.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

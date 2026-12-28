@@ -2,10 +2,10 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SOURCE="$ROOT/assets/innesykkel.svg"
-ICONSET="$ROOT/assets/innesykkel.iconset"
-OUTPUT="$ROOT/assets/innesykkel.icns"
-TMP="$ROOT/assets/.innesykkel-icon.png"
+SOURCE="$ROOT/build/icon.svg"
+ICONSET="$ROOT/build/icon.iconset"
+OUTPUT="$ROOT/build/icon.icns"
+TMP="$ROOT/build/.icon.png"
 
 if ! command -v rsvg-convert >/dev/null 2>&1; then
   echo "Install librsvg first: brew install librsvg" >&2

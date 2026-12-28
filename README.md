@@ -1,6 +1,6 @@
 # Innesykkel
 
-Innesykkel er en desktopapp for innendørs sykkeltrening. Den bruker Electron på macOS og Web Bluetooth for å koble til smarttrainer og sensorer. Brukergrensesnittet ligger hovedsakelig i `index.html`.
+Innesykkel er en desktopapp for innendørs sykkeltrening. Den bruker Electron på macOS og Web Bluetooth for å koble til smarttrainer og sensorer. Nettsiden ligger i `app/`, og Electron-delen i `electron/`.
 
 Appen er laget for personlig bruk. Treningsdata lagres lokalt, og du kan eksportere øktene dine.
 
@@ -17,7 +17,10 @@ Appen er laget for personlig bruk. Treningsdata lagres lokalt, og du kan eksport
 - Visning av watt, puls, kadens, fart, kjernetemperatur og hudtemperatur.
 - Graf for watt og puls, med visning av treningssteg.
 - Manuelle runder, rundestatistikk og hurtigtaster.
-- Gjenoppretting av en økt hvis appen lukkes eller siden lastes inn på nytt.
+- Autopause når du slutter å tråkke (kan slås av), og myk start over 10 sekunder etter pause.
+- Historikk over tidligere økter. FIT-filen lagres automatisk når økten avsluttes.
+- Uferdige økter skrives fortløpende til fil og kan gjenopprettes etter krasj eller omstart.
+- Skjermen holdes våken mens en økt pågår (også i pause), og ikke ellers.
 
 ### Puls-ERG
 
@@ -35,6 +38,8 @@ En separat regresjonsprognose bruker opptil 45 sekunders data og anslår puls 30
 ### Intervals.icu
 
 Du kan koble appen til Intervals.icu med en API-nøkkel. Appen henter dagens treningsøkt og planlagte økter for de neste sju dagene. Når Intervals.icu leverer en ZWO-fil, bruker appen denne til å bygge økten.
+
+Under «API-nøkkel» kan du også fjerne en lagret nøkkel.
 
 Kalenderdata og øktfiler mellomlagres lokalt. Appen kan derfor vise sist synkroniserte data uten nettverk. Synkronisering skjer separat fra treningsstyringen og skal ikke blokkere en aktiv økt.
 
@@ -55,7 +60,7 @@ Beregningene er ment som treningsinformasjon. Verdiene kan avvike fra andre tren
 
 ### Eksport
 
-Etter en økt kan du eksportere data i disse formatene:
+Når du velger «Avslutt og lagre», skrives FIT-filen til `~/Documents/Innesykkel/`, og økten legges i historikken. Sammendraget åpnes, og du kan i tillegg eksportere disse formatene, også senere fra «Historikk»:
 
 | Format | Innhold |
 | --- | --- |
@@ -82,7 +87,7 @@ Appen bruker Web Bluetooth. Den er laget for disse enhetstypene:
 
 Funksjoner og tilgjengelige data avhenger av enheten og Bluetooth-profilen den støtter. En wattpedal kan for eksempel levere kraftdata uten at den leverer kadens.
 
-Electron-versjonen har et eget Bluetooth-valgvindu. Tilgjengelige enheter og stabilitet avhenger fortsatt av macOS, Bluetooth-maskinvaren og enhetene du kobler til.
+Electron-versjonen har et eget Bluetooth-valgvindu. Sensorer du har brukt før, kobles til automatisk i bakgrunnen. Trykk på en tilkoblet sensor for å koble fra eller «Glem» den. Tilgjengelige enheter og stabilitet avhenger fortsatt av macOS, Bluetooth-maskinvaren og enhetene du kobler til.
 
 ## Kom i gang på macOS
 
@@ -130,17 +135,35 @@ Lag DMG- og ZIP-pakker med:
 npm run dist:mac
 ```
 
-Byggene er ikke signert eller notarized med en Apple Developer ID. macOS kan derfor vise en sikkerhetsadvarsel ved første oppstart. Dette er forventet for den nåværende utviklingsbyggen.
+Kjør testene med:
+
+```bash
+npm test
+```
+
+Appikonet lages fra `build/icon.svg`:
+
+```bash
+brew install librsvg
+```
+
+```bash
+bash scripts/create-icon.sh
+```
+
+Byggene er ikke signert eller notarized med en Apple Developer ID. macOS kan derfor vise en sikkerhetsadvarsel ved første oppstart. Dette er forventet for den nåværende utviklingsbyggen. Distribusjon til andre krever signering og notarisering, se [electron-builders veiledning](https://www.electron.build/docs/mac). Ikke legg signeringsnøkler i `package.json` eller Git.
 
 ## Komme i gang med trening
 
 1. Start Innesykkel.
 2. Koble til smarttrainer og sensorer med knappene øverst i appen.
-3. Angi FTP. Appen bruker FTP i treningsberegninger og ERG-styring.
+3. Angi FTP og maks puls under ⚙. Appen bruker FTP i treningsberegninger og ERG-styring.
 4. Velg Fri tur, Treningsøkt eller Puls-ERG.
 5. Velg en økt fra Intervals.icu kalenderen, det forhåndslagrede biblioteket eller importer en `.zwo`- eller `.mrc`-fil.
 6. Start økten.
-7. Når økten er ferdig, åpner du øktsammendraget og velger ønsket eksportformat.
+7. Trykk Stopp og «Avslutt og lagre». FIT-filen lagres automatisk, og sammendraget gir de andre formatene.
+
+Trykk `?` for hurtigtastene.
 
 Du kan koble til bare sensorene du trenger. Appen viser ikke målinger som sensoren ikke leverer.
 
@@ -150,7 +173,11 @@ Treningsdata og innstillinger lagres lokalt på enheten. Appen har ingen egen In
 
 Hvis du kobler til Intervals.icu, sender appen forespørsler til Intervals.icu med API-nøkkelen din for å hente kalenderdata og øktfiler. API-nøkkelen lagres kryptert med Electron safeStorage. Synkroniserte kalenderdata lagres i en lokal cache.
 
-Eksporterte filer lagres der du velger å lagre dem. Skriftene følger med appen under `assets/fonts/`.
+| Hva | Hvor |
+| --- | --- |
+| Automatisk lagrede FIT-filer | `~/Documents/Innesykkel/` |
+| Historikk og pågående økt | appens `userData`-mappe (`~/Library/Application Support/innesykkel/`) |
+| Manuelle eksporter | der du velger i lagringsdialogen |
 
 ## Kjente begrensninger
 
@@ -168,18 +195,32 @@ Eksporterte filer lagres der du velger å lagre dem. Skriftene følger med appen
 
 ```text
 Innesykkel/
-├── assets/                 # Ikon og skrifter
-├── build/                  # macOS-bygginnstillinger
-├── electron/               # Electron og Bluetooth-valgvindu
-├── scripts/                # Verktøy for appikon
-├── index.html              # Grensesnitt og treningslogikk
-├── package.json
-├── package-lock.json
-├── workouts.json           # Lokalt øktbibliotek
-└── README.md
+├── app/                    # Nettsiden
+│   ├── index.html
+│   ├── styles.css
+│   ├── workouts.json       # Lokalt øktbibliotek
+│   ├── fonts/
+│   └── js/
+│       ├── core.js         # Felles hjelpere, tilstand og varsler
+│       ├── workouts.js     # Tolking av ZWO, MRC og Intervals-tekst
+│       ├── metrics.js      # NP, TSS, soner og analyseberegninger
+│       ├── export.js       # FIT, TCX og CSV
+│       ├── sensors.js      # Web Bluetooth
+│       ├── hr.js           # Puls-ERG-regulatoren
+│       ├── session.js      # Øktmotor, lagring og gjenoppretting
+│       ├── view.js         # Hovedskjerm og diagram
+│       ├── analysis.js     # Analysevisningen
+│       ├── library.js      # Øktbibliotek, Intervals, historikk, sammendrag
+│       └── app.js          # Oppstart, knapper og hurtigtaster
+├── electron/               # Vindu, Bluetooth-valg, fillagring, Intervals.icu
+├── build/                  # Ikon og macOS-rettigheter
+├── docs/                   # Gjennomgangsrapport
+├── scripts/                # Lager appikonet
+├── tests/                  # `npm test`
+└── package.json
 ```
 
-Hoveddelen av brukergrensesnittet ligger i `index.html`. Electron-koden håndterer vinduer, Bluetooth-valg, lokal lagring og Intervals.icu-integrasjon.
+Skriptene i `app/js/` er vanlige `<script>`-filer som deler samme globale skop. Rekkefølgen i `index.html` betyr derfor noe.
 
 ## Status
 

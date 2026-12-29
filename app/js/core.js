@@ -15,7 +15,7 @@ const CURVE_WINDOW_S=1200,CURVE_SMOOTH_S=10;
 const PEDAL_START_W=20,POST_MIN_PCT=40,SOFT_START_MS=10000,AUTOPAUSE_MS=5000,SAVE_EVERY_S=5;
 
 /* ---------- innstillinger og tilstand ---------- */
-const HC={cap:130,band:5,lo:56,hi:72,warm:10,wp:50,cool:0,mode:'auto'};
+const HC={cap:130,band:5,lo:56,hi:72,warm:10,wp:50,ramp:false,wp2:60,cool:0,mode:'auto'};
 try{Object.assign(HC,JSON.parse(localStorage.getItem('hrcfg')||'{}'))}catch(e){}
 
 /* Alt som nullstilles for hver ny økt. */
@@ -25,7 +25,7 @@ const freshSession=()=>({
  wasFree:undefined,ergSaved:null,hd:{},post:false,armed:false,sessFtp:null,acc:newAcc(),pmOffsets:[],
  lastBlock:undefined,settleUntil:0,halfN:0,rampAt:null,idleSince:null,autoPaused:false,saved:0,archived:false,
  hrPhase:null,hrb:[],hrStamp:null,hrOverCapCount:0,hrClip:null,hrClipW:null,hrShadowQueue:[],hrShadowStats:null,
- hrShadowSampleAt:null,hrLastChange:null,hrLastAdj:null,hrCut:null,hrMissingSince:null,hrMissingWarned:false,hrW:null,warmW:null,
+ hrShadowSampleAt:null,hrLastChange:null,hrLastAdj:null,hrCut:null,hrMissingSince:null,hrMissingWarned:false,hrW:null,warmAdj:0,
  coolT0:null,hrT:null,hrFast:null,hrProj:null,hrShadow:null,hrBaseline30:null,hrAction:0,hrReason:0,hrDelta:0
 });
 const S={kind:null,state:'idle',erg:true,iv:[],blocks:{},steps:[],total:0,maxp:100,name:'',

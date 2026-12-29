@@ -8,6 +8,9 @@ const HR_REASONS=['Holder wattmål','Under målområdet','Målt puls høy','Vern
  'Venter på at pulsen svarer på kuttet'];
 const hrLimits=()=>({lo:S.ftp*HC.lo/100,hi:S.ftp*HC.hi/100,w0:S.ftp*HC.wp/100});
 const hrIsWarm=()=>S.hrPhase==='warm'||(S.hrPhase==null&&HC.warm>0);
+/* Oppvarmingen er enten fast watt eller en jevn ramp fra wp til wp2 prosent av FTP. */
+const warmBase=()=>S.ftp*(HC.ramp&&HC.warm>0?HC.wp+(HC.wp2-HC.wp)*clamp(S.realEl/(HC.warm*60),0,1):HC.wp)/100;
+const warmWatt=()=>warmBase()+S.warmAdj;
 const coolWatt=()=>S.ftp*HC.lo*.85/100;
 const hcSave=()=>localStorage.setItem('hrcfg',JSON.stringify(HC));
 function hrMeanSince(points,now,seconds,minCount,minSpan){
@@ -25,8 +28,8 @@ function hrRegression(points,now){
  return xx>0?mh+xy/xx*(HR_SHADOW_AHEAD_S-mt):null;
 }
 function hrTick(newSec,hr){
- const {lo,hi,w0}=hrLimits(),re=S.realEl;
- if(S.hrPhase==null){S.warmW=S.warmW??w0;S.hrW=S.hrW??clamp(S.warmW,lo,hi);S.hrPhase=HC.warm>0?'warm':'reg';S.hrLastAdj=re}
+ const {lo,hi}=hrLimits(),re=S.realEl;
+ if(S.hrPhase==null){S.hrW=S.hrW??clamp(warmWatt(),lo,hi);S.hrPhase=HC.warm>0?'warm':'reg';S.hrLastAdj=re}
  if(newSec){
   S.hrAction=0;S.hrDelta=0;S.hrReason=0;
   if(hr==null)S.hrOverCapCount=0;
@@ -52,7 +55,7 @@ function hrTick(newSec,hr){
    S.hrMissingWarned=true;notify('Pulssignal mangler. Wattmålet holdes til målingen kommer tilbake.',{err:true,key:'hr-signal'});
   }
  }else{S.hrMissingSince=null;S.hrMissingWarned=false;notifyClear('hr-signal')}
- if(S.hrPhase==='warm'&&re>=HC.warm*60){S.hrPhase='reg';S.hrLastAdj=re;S.hrW=clamp(S.warmW,lo,hi);newLap(S.freeLap)}
+ if(S.hrPhase==='warm'&&re>=HC.warm*60){S.hrPhase='reg';S.hrLastAdj=re;S.hrW=clamp(warmWatt(),lo,hi);newLap(S.freeLap)}
  if(S.hrPhase==='cool'&&re-S.coolT0>=HC.cool*60){
   S.hrPhase='done';S.hrW=coolWatt();newLap(S.freeLap);ui();
   notify(`Nedkjøringen er ferdig – fortsetter på ${Math.round(S.hrW)} W. Trykk Stopp når du er ferdig.`);
@@ -120,7 +123,7 @@ function hrTick(newSec,hr){
   }
  }
  if(S.hrPhase!=='done')S.hrW=clamp(S.hrW,lo,hi);
- S.hrT=S.hrPhase==='warm'?S.warmW:S.hrPhase==='cool'?coolWatt():S.hrW;
+ S.hrT=S.hrPhase==='warm'?warmWatt():S.hrPhase==='cool'?coolWatt():S.hrW;
  S.tgt=S.hrT;
 }
 /* Én kort linje om hva regulatoren gjør nå. */
@@ -144,11 +147,11 @@ function hrHeadline(W){
 function hrUi(){
  if(S.kind!=='hr')return;
  $('bCool').hidden=HC.cool<=0;$('bCool').disabled=!(S.state==='running'&&S.hrPhase==='reg'&&HC.cool>0);
- const {lo,hi,w0}=hrLimits(),low=HC.cap-HC.band,W=S.tgt!=null?Math.round(S.tgt):null;
+ const {lo,hi}=hrLimits(),low=HC.cap-HC.band,W=S.tgt!=null?Math.round(S.tgt):null;
  $('wRange').textContent=Math.round(lo)+'–'+Math.round(hi)+' W';$('hBand').textContent=low+'–'+HC.cap+' bpm';
  $('hrhead').textContent=hrHeadline(W);
  let m=`Mål ${low}–${HC.cap} bpm`,control='';
- if(S.hrPhase==null)m+=` · oppvarming på ${Math.round(S.warmW??w0)} W`;
+ if(S.hrPhase==null)m+=HC.ramp?` · oppvarming ${Math.round(warmWatt())}→${Math.round(S.ftp*HC.wp2/100+S.warmAdj)} W`:` · oppvarming på ${Math.round(warmWatt())} W`;
  else{
   const valid=fresh('hr','hr')!=null;
   if(valid&&S.hrFast!=null)m+=` · puls 8 s ${S.hrFast.toFixed(1)}`;

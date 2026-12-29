@@ -189,7 +189,8 @@
   <span>Pulstak</span><span><input id="hrCap" type="number" min="80" max="210"> bpm</span>
   <span>Båndbredde</span><span><input id="hrBand" type="number" min="2" max="15"> bpm → bånd <b id="hBand"></b></span>
   <span>Wattområde</span><span><input id="wLo" type="number" min="30" max="120">–<input id="wHi" type="number" min="35" max="150"> % FTP = <b id="wRange"></b></span>
-  <span>Oppvarming</span><span><input id="hrWarm" type="number" min="0" max="60"> min på <input id="wWarm" type="number" min="25" max="100"> % FTP</span>
+  <span>Oppvarming</span><span><input id="hrWarm" type="number" min="0" max="60"> min <span id="warmFrom">på</span> <input id="wWarm" type="number" min="25" max="100" aria-label="Oppvarming, prosent av FTP"><span id="warmTo" hidden> til <input id="wWarm2" type="number" min="25" max="100" aria-label="Rampen slutter på, prosent av FTP"></span> % FTP</span>
+  <span>Ramp på oppvarmingen</span><span><input id="hrRamp" type="checkbox" aria-label="Ramp på oppvarmingen"></span>
   <span>Nedkjøring (0 = av)</span><span><input id="hrCool" type="number" min="0" max="30"> min</span>
   <span>Regulator</span><span><select id="hrMode"><option value="auto">Auto</option><option value="warn">Varsel</option><option value="off">Av</option></select></span>
  </div>
@@ -198,7 +199,7 @@
 <dialog id="helpdlg"><div class="mbox">
  <h2>Slik fungerer Puls-ERG</h2>
 <ol>
- <li><b>Oppvarming:</b> Fast watt valgt i innstillingene. Du kan justere med ±5 W.</li>
+ <li><b>Oppvarming:</b> Fast watt, eller en jevn ramp mellom to verdier, valgt i innstillingene. Du kan justere med ±5 W.</li>
  <li><b>Regulering:</b> Auto sikter mot midten av pulsbåndet. Vanlige justeringer skjer tidligst hvert 10. sekund. Målt puls over taket kan utløse vern etter 5 sekunder. En trendprognose kan bremse økning eller gi et lite kutt når målt puls støtter det.</li>
  <li><b>Signaltap:</b> Wattmålet holdes når pulsmålingen er utdatert. Varsel vises etter 10 sekunder uten puls. Korte hull bevarer historikken.</li>
  <li><b>Wattområdet:</b> I reguleringsfasen begrenses ERG-settpunktet til valgt prosent av FTP, inkludert wattkorreksjonen.</li>

@@ -74,7 +74,7 @@ function fxLabel(){
  if(S.kind==='hr'){
   const {lo,hi,w0}=hrLimits();
   if(S.hrPhase==='done')show('Målwatt',Math.round(S.hrW)+' W','5 W');
-  else if(hrIsWarm())show('Oppv.watt',Math.round(S.warmW??w0)+' W','5 W');
+  else if(hrIsWarm())show('Oppv.watt',Math.round(warmWatt())+' W','5 W');
   else if(HC.mode==='auto')show('Pulstak',HC.cap+' bpm','1');
   else show('Målwatt',Math.round(S.hrW??clamp(w0,lo,hi))+' W','5 W');
  }else if(S.erg)show('Målwatt',Math.round(S.fixW)+' W','5 W');
@@ -84,7 +84,10 @@ function fx(d){
  if(S.kind==='hr'){
   const {lo,hi,w0}=hrLimits();
   if(S.hrPhase==='done')S.hrW=clamp(S.hrW+d,30,2000);
-  else if(hrIsWarm())S.warmW=clamp((S.warmW??w0)+d,S.ftp*.25,hi);
+  else if(hrIsWarm()){
+   /* ±5 W forskyver hele oppvarmingen, også en ramp. */
+   const base=warmBase();S.warmAdj=clamp(warmWatt()+d,S.ftp*.25,Math.max(hi,base))-base;
+  }
   else if(HC.mode==='auto'){HC.cap=clamp(HC.cap+(d>0?1:-1),80,210);$('hrCap').value=HC.cap;hcSave()}
   else S.hrW=clamp((S.hrW??clamp(w0,lo,hi))+d,lo,hi);
  }else if(S.erg){
@@ -292,7 +295,7 @@ async function finish(){
 
 /* ---------- lagring av pågående økt ---------- */
 const SAVED_FIELDS=['name','erg','fixW','grade','post','scale','iv','el','clockMs','realEl','laps','lapSeq','freeLap','hrmax','off',
- 'wasFree','ergSaved','sessFtp','hrW','hrPhase','hrLastAdj','hrLastChange','hrCut','warmW','coolT0'];
+ 'wasFree','ergSaved','sessFtp','hrW','hrPhase','hrLastAdj','hrLastChange','hrCut','warmAdj','coolT0'];
 /* Bare nye målinger sendes; alle sendes på nytt når S.saved er 0. */
 function save(sync=false){
  if(!S.log.length||(S.state==='done'&&S.archived))return;

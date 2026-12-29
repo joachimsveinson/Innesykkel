@@ -104,3 +104,18 @@ test('puls-ERG kutter ikke videre før pulsen har rukket å svare', () => {
   feed(60, 75, 137)
   assert.ok(before - run('S.hrW') > cut, 'høyere puls skal gi mer kutt')
 })
+
+test('puls-ERG kan rampe opp i oppvarmingen', () => {
+  const { context, run } = loadApp()
+  run('S.kind="hr";S.ftp=300;Object.assign(HC,{lo:56,hi:72,warm:10,wp:50,ramp:true,wp2:60});D.hr.ok=true')
+  const at = second => { run(`S.realEl=${second}`); context.hrTick(true, 110); return run('S.tgt') }
+  assert.strictEqual(at(0), 150)
+  assert.strictEqual(at(300), 165)
+  context.fx(5)
+  assert.strictEqual(at(450), 177.5)
+  assert.strictEqual(at(600), 185)
+  assert.strictEqual(run('S.hrPhase'), 'reg')
+  run('HC.ramp=false;S.hrPhase="warm";S.warmAdj=0;S.realEl=300')
+  context.hrTick(true, 110)
+  assert.strictEqual(run('S.tgt'), 150)
+})

@@ -213,7 +213,7 @@ dialog h2{font:italic 400 40px/1.1 var(--font-serif);letter-spacing:-0.03em;marg
 #hrset>span:nth-child(even),#appset>span:nth-child(even){display:flex;align-items:center;gap:6px;justify-content:flex-end;font-family:var(--font-mono);font-size:13px}
 #appset input[type=number]{width:80px}
 #hrset input,#hrset select{width:70px;font-size:14px}
-#hrset select{width:auto}#hrset b{color:var(--ok)}
+#hrset input[type=checkbox]{width:auto}#hrset select{width:auto}#hrset b{color:var(--ok)}
 .sumgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .sumgrid div{background:linear-gradient(180deg, #0d0d0d 0%, var(--obsidian) 100%);border:1px solid var(--line);border-radius:var(--rad-inner);padding:10px 14px}
 .sumgrid span{display:block;font-family:var(--font-mono);font-size:12px;text-transform:uppercase;letter-spacing:0.02em;color:var(--mut)}

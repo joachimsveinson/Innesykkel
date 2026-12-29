@@ -35,9 +35,13 @@ function initSettings(){
  $('autoPause').onchange=()=>{S.autoPause=$('autoPause').checked;localStorage.setItem('autopause',S.autoPause?'1':'0')};
 }
 function initHrSettings(){
- const fields={hrCap:['cap',80,210],hrBand:['band',2,15],wLo:['lo',30,120],wHi:['hi',35,150],hrWarm:['warm',0,60],wWarm:['wp',25,100],hrCool:['cool',0,30],hrMode:['mode']};
- const fill=()=>{for(const [id,[k]] of Object.entries(fields))$(id).value=HC[k]};
+ const fields={hrCap:['cap',80,210],hrBand:['band',2,15],wLo:['lo',30,120],wHi:['hi',35,150],hrWarm:['warm',0,60],wWarm:['wp',25,100],wWarm2:['wp2',25,100],hrCool:['cool',0,30],hrMode:['mode']};
+ const fill=()=>{
+  for(const [id,[k]] of Object.entries(fields))$(id).value=HC[k];
+  $('hrRamp').checked=HC.ramp;$('warmTo').hidden=!HC.ramp;$('warmFrom').textContent=HC.ramp?'fra':'på';
+ };
  fill();
+ $('hrRamp').onchange=()=>{HC.ramp=$('hrRamp').checked;fill();hcSave();fxLabel();render()};
  for(const [id,[k,lo,hi]] of Object.entries(fields))$(id).onchange=()=>{
   HC[k]=k==='mode'?$(id).value:clamp(Math.round(+$(id).value)||HC[k],lo,hi);
   if(HC.hi<=HC.lo){if(k==='lo')HC.hi=HC.lo+5;else HC.lo=HC.hi-5}

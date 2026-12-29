@@ -2,7 +2,7 @@
 const HR_ADJ_INTERVAL_S=10,HR_PROTECT_INTERVAL_S=5,HR_PROJ_LIMIT=4,HR_HISTORY_S=60,HR_SHADOW_WINDOW_S=45,HR_SHADOW_AHEAD_S=30,HR_MISSING_WARNING_S=10;
 /* Pulsen svarer tregt på watt: et kutt får ikke full effekt før etter et halvt minutt eller mer. Samlet kutt
    innen ett vindu begrenses derfor til så mange watt per slag over siktepunktet. Stiger pulsen mer, økes rommet. */
-const HR_CUT_WINDOW_S=60,HR_CUT_W_PER_BPM=3;
+const HR_CUT_WINDOW_S=90,HR_CUT_W_PER_BPM=3;
 const HR_REASONS=['Holder wattmål','Under målområdet','Målt puls høy','Vern ved målt puls over taket',
  'Prognose og målt puls stiger','Øvre wattgrense','Nedre wattgrense','Pulssignal utdatert','Samler pulsmålinger','Manuell eller fast watt',
  'Venter på at pulsen svarer på kuttet'];
@@ -104,7 +104,7 @@ function hrTick(newSec,hr){
      delta=-1;reason=4;
     }
    }
-   if(delta>0)S.hrCut=null;
+   if(delta>0||fast<=aim+dead)S.hrCut=null;
    else if(delta<0){
     if(!S.hrCut||re-S.hrCut.at>=HR_CUT_WINDOW_S)S.hrCut={at:re,w:S.hrW};
     const floor=S.hrCut.w-Math.round(HR_CUT_W_PER_BPM*(Math.max(fast,last5??fast)-aim));

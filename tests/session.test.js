@@ -105,6 +105,24 @@ test('puls-ERG kutter ikke videre før pulsen har rukket å svare', () => {
   assert.ok(before - run('S.hrW') > cut, 'høyere puls skal gi mer kutt')
 })
 
+test('puls-ERG gir ikke nytt kuttrom midt i samme episode', () => {
+  const { context, run } = loadApp()
+  run('S.kind="hr";S.ftp=310;Object.assign(HC,{cap:130,band:5,lo:58,hi:70,warm:0,wp:66});D.hr.ok=true')
+  const feed = (from, to, hr) => {
+    for (let second = from; second < to; second++) {
+      run(`S.realEl=${second};D.hr.hr=${hr};D.hr.fieldTimes={hr:Date.now()-(${to}-${second})}`)
+      context.hrTick(true, hr)
+    }
+    return run('S.hrW')
+  }
+  feed(0, 30, 127)
+  const first = feed(30, 60, 133)
+  assert.strictEqual(feed(60, 110, 133), first, 'samme episode etter 60 s')
+  assert.ok(feed(110, 160, 133) < first, 'fortsatt høy puls etter 90 s gir nytt rom')
+  feed(160, 220, 127)
+  assert.strictEqual(run('S.hrCut'), null, 'tilbake i båndet nullstiller')
+})
+
 test('puls-ERG kan rampe opp i oppvarmingen', () => {
   const { context, run } = loadApp()
   run('S.kind="hr";S.ftp=300;Object.assign(HC,{lo:56,hi:72,warm:10,wp:50,ramp:true,wp2:60});D.hr.ok=true')

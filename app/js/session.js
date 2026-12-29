@@ -292,7 +292,7 @@ async function finish(){
 
 /* ---------- lagring av pågående økt ---------- */
 const SAVED_FIELDS=['name','erg','fixW','grade','post','scale','iv','el','clockMs','realEl','laps','lapSeq','freeLap','hrmax','off',
- 'wasFree','ergSaved','sessFtp','hrW','hrPhase','hrLastAdj','hrLastChange','warmW','coolT0'];
+ 'wasFree','ergSaved','sessFtp','hrW','hrPhase','hrLastAdj','hrLastChange','hrCut','warmW','coolT0'];
 /* Bare nye målinger sendes; alle sendes på nytt når S.saved er 0. */
 function save(sync=false){
  if(!S.log.length||(S.state==='done'&&S.archived))return;

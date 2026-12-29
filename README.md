@@ -27,7 +27,7 @@ Appen er laget for personlig bruk. Treningsdata lagres lokalt, og du kan eksport
 Velg pulstak og båndbredde i innstillingene. Med tak på 125 bpm og bredde på 5 bpm blir målbåndet 120–125 bpm. I Auto-modus sikter regulatoren mot midten av båndet. Du kan også velge Varsel eller Av og styre wattmålet manuelt.
 
 - Oppvarming og nedkjøring kan konfigureres separat.
-- Vanlige wattjusteringer skjer tidligst hvert 10. sekund. Vernet kan redusere watt etter 5 sekunder når gjennomsnittet av fersk puls ligger minst 1 bpm over taket, etter minst to påfølgende målinger over taket. Enkeltmålinger mer enn 20 bpm fra medianen av de siste fem godkjente målingene filtreres bort.
+- Vanlige wattjusteringer skjer tidligst hvert 10. sekund. Vernet kan redusere watt etter 5 sekunder når gjennomsnittet av fersk puls ligger minst 1 bpm over taket, etter minst to påfølgende målinger over taket. Fordi pulsen svarer tregt, er samlet kutt innen 60 sekunder begrenset til omtrent 3 W per slag over midten av båndet; stiger pulsen videre, økes rommet. Enkeltmålinger mer enn 20 bpm fra medianen av de siste fem godkjente målingene filtreres bort.
 - En kort trendprognose kan bremse økning eller støtte et lite kutt når målt puls støtter det. Wattgrensene i prosent av FTP begrenser det endelige ERG-settpunktet i reguleringsfasen.
 - Pulsdata beholdes i en tidsstemplet buffer på 60 sekunder. Utdatert puls stopper nye justeringer, og varselet kommer etter 10 sekunder uten puls.
 - I reguleringsfasen vises wattverdien som ble klippet mot valgt øvre eller nedre wattgrense.
@@ -70,7 +70,7 @@ Når du velger «Avslutt og lagre», skrives FIT-filen til `~/Documents/Innesykk
 
 FIT og CSV inneholder også Puls-ERG-felter når de er tilgjengelige. Disse omfatter pulsbånd, wattgrenser, mål, settpunkt, prognoser, handling og begrunnelse. I CSV heter feltene blant annet `hr_band_low`, `hr_band_target`, `hr_prediction`, `hr_adjustment`, `hr_reason`, `hr_shadow_30s` og `hr_baseline_30s`.
 
-`hr_adjustment` er endringen i regulatorens wattmål. `hr_reason` bruker kodene 0 for hold, 1 for under målområdet, 2 for høy målt puls, 3 for vern, 4 for bekreftet trend, 5 og 6 for wattgrensene, 7 for utdatert puls, 8 for innsamling av målinger og 9 for manuell eller fast styring.
+`hr_adjustment` er endringen i regulatorens wattmål. `hr_reason` bruker kodene 0 for hold, 1 for under målområdet, 2 for høy målt puls, 3 for vern, 4 for bekreftet trend, 5 og 6 for wattgrensene, 7 for utdatert puls, 8 for innsamling av målinger, 9 for manuell eller fast styring og 10 for hold mens appen venter på at pulsen svarer på et kutt.
 
 FIT-eksporten kan merkes med Garmin Edge 840 som enhetsmodell. Dette er metadata i filen. Det garanterer ikke at Garmin Connect beregner Training Effect, belastning eller andre Garmin-spesifikke målinger.
 

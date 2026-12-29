@@ -25,7 +25,7 @@ const freshSession=()=>({
  wasFree:undefined,ergSaved:null,hd:{},post:false,armed:false,sessFtp:null,acc:newAcc(),pmOffsets:[],
  lastBlock:undefined,settleUntil:0,halfN:0,rampAt:null,idleSince:null,autoPaused:false,saved:0,archived:false,
  hrPhase:null,hrb:[],hrStamp:null,hrOverCapCount:0,hrClip:null,hrClipW:null,hrShadowQueue:[],hrShadowStats:null,
- hrShadowSampleAt:null,hrLastChange:null,hrLastAdj:null,hrMissingSince:null,hrMissingWarned:false,hrW:null,warmW:null,
+ hrShadowSampleAt:null,hrLastChange:null,hrLastAdj:null,hrCut:null,hrMissingSince:null,hrMissingWarned:false,hrW:null,warmW:null,
  coolT0:null,hrT:null,hrFast:null,hrProj:null,hrShadow:null,hrBaseline30:null,hrAction:0,hrReason:0,hrDelta:0
 });
 const S={kind:null,state:'idle',erg:true,iv:[],blocks:{},steps:[],total:0,maxp:100,name:'',

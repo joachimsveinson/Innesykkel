@@ -1,7 +1,11 @@
 /* Puls-ERG: regulator og statusvisning. */
 const HR_ADJ_INTERVAL_S=10,HR_PROTECT_INTERVAL_S=5,HR_PROJ_LIMIT=4,HR_HISTORY_S=60,HR_SHADOW_WINDOW_S=45,HR_SHADOW_AHEAD_S=30,HR_MISSING_WARNING_S=10;
+/* Pulsen svarer tregt på watt: et kutt får ikke full effekt før etter et halvt minutt eller mer. Samlet kutt
+   innen ett vindu begrenses derfor til så mange watt per slag over siktepunktet. Stiger pulsen mer, økes rommet. */
+const HR_CUT_WINDOW_S=60,HR_CUT_W_PER_BPM=3;
 const HR_REASONS=['Holder wattmål','Under målområdet','Målt puls høy','Vern ved målt puls over taket',
- 'Prognose og målt puls stiger','Øvre wattgrense','Nedre wattgrense','Pulssignal utdatert','Samler pulsmålinger','Manuell eller fast watt'];
+ 'Prognose og målt puls stiger','Øvre wattgrense','Nedre wattgrense','Pulssignal utdatert','Samler pulsmålinger','Manuell eller fast watt',
+ 'Venter på at pulsen svarer på kuttet'];
 const hrLimits=()=>({lo:S.ftp*HC.lo/100,hi:S.ftp*HC.hi/100,w0:S.ftp*HC.wp/100});
 const hrIsWarm=()=>S.hrPhase==='warm'||(S.hrPhase==null&&HC.warm>0);
 const coolWatt=()=>S.ftp*HC.lo*.85/100;
@@ -97,13 +101,21 @@ function hrTick(newSec,hr){
      delta=-1;reason=4;
     }
    }
+   if(delta>0)S.hrCut=null;
+   else if(delta<0){
+    if(!S.hrCut||re-S.hrCut.at>=HR_CUT_WINDOW_S)S.hrCut={at:re,w:S.hrW};
+    const floor=S.hrCut.w-Math.round(HR_CUT_W_PER_BPM*(Math.max(fast,last5??fast)-aim));
+    delta=Math.min(0,Math.max(delta,floor-S.hrW));
+    if(delta===0){S.hrReason=10;S.hrLastAdj=re}
+   }
    if(delta!==0){
     const next=clamp(S.hrW+delta,lo,hi),actual=next-S.hrW;
     S.hrAction=actual>0?1:actual<0?2:delta>0?3:4;
     S.hrReason=actual===0?(delta>0?5:6):reason;
     if(actual!==0){S.hrLastChange={delta:actual,at:re,reason};S.hrDelta=actual}
     S.hrW=next;S.hrLastAdj=re;
-   }else if(fast<bottom&&S.hrW>=hi-.5){S.hrAction=3;S.hrReason=5}
+   }else if(S.hrReason===10){}
+   else if(fast<bottom&&S.hrW>=hi-.5){S.hrAction=3;S.hrReason=5}
    else if(fast>HC.cap&&S.hrW<=lo+.5){S.hrAction=4;S.hrReason=6}
   }
  }
@@ -124,6 +136,7 @@ function hrHeadline(W){
  if(S.hrFast==null)return'Samler pulsmålinger';
  const last=S.hrLastChange;
  if(last&&S.realEl-last.at<HR_ADJ_INTERVAL_S)return last.delta>0?'Øker watten – pulsen er under målet':last.reason===3?'Senker watten – pulsen er over taket':'Senker watten – pulsen er høy';
+ if(S.hrCut&&S.realEl-S.hrCut.at<HR_CUT_WINDOW_S&&S.hrFast>HC.cap)return'Holder watten – venter på at pulsen synker';
  if(S.hrClip==='high'||S.hrReason===5)return'På øvre wattgrense';
  if(S.hrClip==='low'||S.hrReason===6)return'På nedre wattgrense';
  return`Holder watten – pulsen er ${S.hrFast<low?'under':S.hrFast>HC.cap?'over':'i'} målet`;

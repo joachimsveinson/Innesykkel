@@ -81,3 +81,26 @@ test('puls-ERG senker watten når pulsen er over taket', () => {
   }
   assert.ok(run('S.hrW') < run('S.ftp*HC.wp/100'))
 })
+
+test('puls-ERG kutter ikke videre før pulsen har rukket å svare', () => {
+  const { context, run } = loadApp()
+  run('S.kind="hr";S.ftp=310;Object.assign(HC,{cap:130,band:5,lo:58,hi:70,warm:0,wp:66});D.hr.ok=true')
+  const reasons = []
+  const feed = (from, to, hr) => {
+    for (let second = from; second < to; second++) {
+      run(`S.realEl=${second};D.hr.hr=${hr};D.hr.fieldTimes={hr:Date.now()-(${to}-${second})}`)
+      context.hrTick(true, hr)
+      reasons.push(run('S.hrReason'))
+    }
+  }
+  feed(0, 30, 127)
+  const before = run('S.hrW')
+  feed(30, 60, 133)
+  const cut = before - run('S.hrW')
+  assert.ok(cut >= 10 && cut <= 17, `kuttet ${cut} W`)
+  assert.ok(reasons.includes(10))
+  run('S.state="running"')
+  assert.match(run('hrHeadline(Math.round(S.hrW))'), /pulsen synker|Senker watten/)
+  feed(60, 75, 137)
+  assert.ok(before - run('S.hrW') > cut, 'høyere puls skal gi mer kutt')
+})

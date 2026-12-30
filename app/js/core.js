@@ -8,7 +8,7 @@ const fmt=s=>{s=Math.max(0,Math.round(s));const h=s/3600|0,m=(s%3600)/60|0,x=s%6
 const fm=(v,d=0)=>v==null||!Number.isFinite(v)?'–':v.toFixed(d);
 
 /* ---------- konstanter ---------- */
-const DEFAULT_FTP=310,DEFAULT_MAX_HR=188;
+const DEFAULT_FTP=310,DEFAULT_MAX_HR=188,DEFAULT_VOLUME=30;
 const PM_JUMP_PCT=10,PM_SETTLE_S=6,PM_WINDOW_S=10,PM_EVERY_S=5,PM_STEP_W=3,PM_DEADBAND_W=1,PM_MAX_PCT=15,
  PM_MIN_STEP_S=60,PM_BLOCK_SETTLE_S=6,PM_CACHE_TOLERANCE_W=2;
 const CURVE_WINDOW_S=1200,CURVE_SMOOTH_S=10;
@@ -31,7 +31,8 @@ const freshSession=()=>({
 const S={kind:null,state:'idle',erg:true,iv:[],blocks:{},steps:[],total:0,maxp:100,name:'',
  ftp:+localStorage.getItem('ftp')||DEFAULT_FTP,
  maxHrSetting:clamp(+localStorage.getItem('maxhr')||DEFAULT_MAX_HR,80,230),
- autoPause:localStorage.getItem('autopause')!=='0'};
+ autoPause:localStorage.getItem('autopause')!=='0',
+ volume:clamp(+(localStorage.getItem('volume')??DEFAULT_VOLUME),0,100)};
 S.fixW=+localStorage.getItem('fixw')||Math.round(S.ftp*.5/5)*5;
 Object.assign(S,freshSession());
 const isActive=()=>S.state==='running'||S.state==='paused';

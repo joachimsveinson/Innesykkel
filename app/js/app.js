@@ -31,6 +31,11 @@ function initSettings(){
  };
  number('ftp','ftp','ftp',50,600,DEFAULT_FTP);
  number('maxHrSet','maxHrSetting','maxhr',80,230,DEFAULT_MAX_HR);
+ const showVolume=()=>{$('volumeOut').textContent=S.volume+' %'};
+ $('volume').value=S.volume;showVolume();
+ $('volume').oninput=()=>{S.volume=+$('volume').value;localStorage.setItem('volume',S.volume);showVolume()};
+ /* Et prøvepip når glideren slippes, så nivået kan høres. */
+ $('volume').onchange=()=>{wakeAudio();beep(880,.3)};
  $('autoPause').checked=S.autoPause;
  $('autoPause').onchange=()=>{S.autoPause=$('autoPause').checked;localStorage.setItem('autopause',S.autoPause?'1':'0')};
 }

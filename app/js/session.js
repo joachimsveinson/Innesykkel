@@ -8,7 +8,8 @@ const pedaling=()=>liveCad()>0||liveWatt()>=PEDAL_START_W;
 
 /* ---------- lyd ---------- */
 let ac;
-function beep(f,d){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.3;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+function wakeAudio(){try{ac=ac||new AudioContext();ac.resume()}catch(e){}}
+function beep(f,d){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=S.volume/100;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
 
 /* ---------- økt og runder ---------- */
 function setWorkout(out,name=''){
@@ -246,7 +247,7 @@ async function start(){
   }else{
    S.rampAt=S.clockMs;S.pb=[];S.settleUntil=S.el+SOFT_START_MS/1000+PM_SETTLE_S;
   }
-  try{ac=ac||new AudioContext();ac.resume()}catch(e){}
+  wakeAudio();
   if(S.kind==='hr'){S.hrb=[];S.hrStamp=null;S.hrProj=null;S.hrFast=null;S.hrShadowQueue=[];S.hrShadowSampleAt=null}
   S.state='running';S.clockLast=performance.now();S.clockWall=Date.now();
   S.wb=[];S.wSource=null;S.autoPaused=false;S.idleSince=null;notifyClear('auto');notifyClear('timeout');

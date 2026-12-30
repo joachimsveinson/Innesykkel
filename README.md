@@ -18,6 +18,7 @@ Appen er laget for personlig bruk. Treningsdata lagres lokalt, og du kan eksport
 - Graf for watt og puls, med visning av treningssteg.
 - Manuelle runder, rundestatistikk og hurtigtaster.
 - Autopause når du slutter å tråkke (kan slås av), og myk start over 10 sekunder etter pause.
+- Lydpip ved intervallbytter, med justerbart lydnivå i innstillingene (0 slår lyden av).
 - Historikk over tidligere økter. FIT-filen lagres automatisk når økten avsluttes.
 - Uferdige økter skrives fortløpende til fil og kan gjenopprettes etter krasj eller omstart.
 - Skjermen holdes våken mens en økt pågår (også i pause), og ikke ellers.

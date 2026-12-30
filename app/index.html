@@ -179,6 +179,7 @@
  <div id="appset">
   <span>FTP</span><span><input id="ftp" type="number" min="50" max="600" aria-label="FTP i watt"> W</span>
   <span>Maks puls</span><span><input id="maxHrSet" type="number" min="80" max="230" aria-label="Maksimal puls"> bpm</span>
+  <span>Lydnivå (0 = av)</span><span><input id="volume" type="range" min="0" max="100" step="5" aria-label="Lydnivå"> <output id="volumeOut" for="volume"></output></span>
   <span>Autopause når du slutter å tråkke</span><span><input id="autoPause" type="checkbox" aria-label="Autopause"></span>
  </div>
  <div class="row"><button class="big" data-close>Lukk</button></div>
@@ -189,8 +190,8 @@
   <span>Pulstak</span><span><input id="hrCap" type="number" min="80" max="210"> bpm</span>
   <span>Båndbredde</span><span><input id="hrBand" type="number" min="2" max="15"> bpm → bånd <b id="hBand"></b></span>
   <span>Wattområde</span><span><input id="wLo" type="number" min="30" max="120">–<input id="wHi" type="number" min="35" max="150"> % FTP = <b id="wRange"></b></span>
-  <span>Oppvarming</span><span><input id="hrWarm" type="number" min="0" max="60"> min <span id="warmFrom">på</span> <input id="wWarm" type="number" min="25" max="100" aria-label="Oppvarming, prosent av FTP"><span id="warmTo" hidden> til <input id="wWarm2" type="number" min="25" max="100" aria-label="Rampen slutter på, prosent av FTP"></span> % FTP</span>
   <span>Ramp på oppvarmingen</span><span><input id="hrRamp" type="checkbox" aria-label="Ramp på oppvarmingen"></span>
+  <span>Oppvarming</span><span><input id="hrWarm" type="number" min="0" max="60"> min <span id="warmFrom">på</span> <input id="wWarm" type="number" min="25" max="100" aria-label="Oppvarming, prosent av FTP"><span id="warmTo" hidden> til <input id="wWarm2" type="number" min="25" max="100" aria-label="Rampen slutter på, prosent av FTP"></span> % FTP</span>
   <span>Nedkjøring (0 = av)</span><span><input id="hrCool" type="number" min="0" max="30"> min</span>
   <span>Regulator</span><span><select id="hrMode"><option value="auto">Auto</option><option value="warn">Varsel</option><option value="off">Av</option></select></span>
  </div>

@@ -10,19 +10,17 @@ Du kan også åpne `index.html` lokalt for å se grensesnittet. For å laste øk
 
 ## Funksjoner
 
-- Fri tur og treningsøkter med ZWO og MRC import.
-- 26 forhåndslagrede treningsøkter.
-- ERG styring på kompatible smarttrainere.
-- Pulsbasert ERG.
+- Fri tur, treningsøkter med ZWO og MRC import, og 26 forhåndslagrede økter.
+- ERG styring på kompatible smarttrainere, med korreksjon mot wattpedalene.
+- Puls-ERG med justerbart pulsbånd, oppvarming (fast watt eller ramp) og nedkjøring.
 - Watt, puls, kadens, fart, kjernetemperatur og hudtemperatur.
-- Analyse med NP, TSS, IF, EF, pulssoner og effektsoner.
-- FIT, TCX og CSV eksport.
-- Lagring og gjenoppretting av aktive økter.
-- Bluetooth tilkobling til smarttrainer, wattpedaler, pulssensor og CORE sensor.
+- Manuelle runder, hurtigtaster og autopause (kan slås av), med myk start etter pause.
+- Lydpip ved intervallbytter, med justerbart lydnivå.
+- Analyse med NP, TSS, IF, EF, pulssoner, effektsoner og beste snitt.
+- FIT, TCX og CSV eksport. På iPad deles filen via delingsarket.
+- Historikk over tidligere økter, og gjenoppretting av uferdige økter.
 
-## Intervals.icu
-
-Intervals.icu kalenderintegrasjon er ikke aktivert i denne nettleserversjonen. Den tidligere implementasjonen var avhengig av Electron og macOS nøkkellagring. Den må bygges om og testes for nettlesere før den kan brukes trygt på PC og iPad. API nøkkelen skal ikke lagres ukryptert i nettleseren.
+Intervals.icu kalenderen er ikke med i nettversjonen.
 
 ## Bluetooth
 
@@ -30,4 +28,8 @@ Web Bluetooth har ulike begrensninger mellom nettlesere og enheter. Test tilkobl
 
 ## Personvern
 
-Treningsdata lagres lokalt i nettleseren. Eksporterte filer lagres på enheten din. Appen krever ikke en egen backend eller database.
+Treningsdata, historikk og innstillinger lagres lokalt i nettleseren (IndexedDB og localStorage). Sletter du nettleserens data, forsvinner historikken, så last ned FIT-filene du vil beholde. Appen har ingen egen server eller brukerkonto.
+
+## Utvikling
+
+Ingen byggesteg. Kjør en lokal webserver i mappen, og test med `npm test`. Appen ligger i `index.html`, `styles.css` og `js/`. `js/web.js` er det eneste som er særskilt for nettversjonen; resten er felles med grenen `macos-app`.

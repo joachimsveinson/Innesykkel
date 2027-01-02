@@ -11,6 +11,10 @@ const fm=(v,d=0)=>v==null||!Number.isFinite(v)?'–':v.toFixed(d);
 const DEFAULT_FTP=310,DEFAULT_MAX_HR=188,DEFAULT_VOLUME=30;
 const PM_JUMP_PCT=10,PM_SETTLE_S=6,PM_WINDOW_S=10,PM_EVERY_S=5,PM_STEP_W=3,PM_DEADBAND_W=1,PM_MAX_PCT=15,
  PM_MIN_STEP_S=60,PM_BLOCK_SETTLE_S=6,PM_CACHE_TOLERANCE_W=2;
+/* Treneren bruker 2–3 s på å nå et nytt wattmål. I treningsøkter sendes neste mål så mye før stegbyttet. */
+const ERG_LEAD_S=2.5;
+/* Korte arbeidsdrag korrigeres mellom dragene, ut fra snittet av hele forrige drag med samme mål. */
+const REP_MIN_S=15,REP_MIN_PCT=76,REP_GAIN=.5,REP_STEP_W=4,REP_DEADBAND_W=2,REP_MAX_PCT=5,REP_REJECT_PCT=10,REP_MIN_CAD=60;
 const CURVE_WINDOW_S=1200,CURVE_SMOOTH_S=10;
 const PEDAL_START_W=20,POST_MIN_PCT=40,SOFT_START_MS=10000,AUTOPAUSE_MS=5000,SAVE_EVERY_S=5;
 
@@ -22,10 +26,10 @@ try{Object.assign(HC,JSON.parse(localStorage.getItem('hrcfg')||'{}'))}catch(e){}
 const freshSession=()=>({
  log:[],laps:[],lap:null,lapSeq:0,freeLap:0,el:0,realEl:0,clockMs:0,clockLast:null,clockWall:null,lastT:-1,
  off:0,pb:[],wb:[],wSource:null,hrmax:0,tgt:null,prev:null,i:-1,scale:100,grade:0,mode:null,lastErg:null,
- wasFree:undefined,ergSaved:null,hd:{},post:false,armed:false,sessFtp:null,acc:newAcc(),pmOffsets:[],
+ wasFree:undefined,ergSaved:null,hd:{},post:false,armed:false,sessFtp:null,acc:newAcc(),pmOffsets:[],pmGapAt:null,
  lastBlock:undefined,settleUntil:0,halfN:0,rampAt:null,idleSince:null,autoPaused:false,saved:0,archived:false,
  hrPhase:null,hrb:[],hrStamp:null,hrOverCapCount:0,hrClip:null,hrClipW:null,hrShadowQueue:[],hrShadowStats:null,
- hrShadowSampleAt:null,hrLastChange:null,hrLastAdj:null,hrCut:null,hrMissingSince:null,hrMissingWarned:false,hrW:null,warmAdj:0,
+ hrShadowSampleAt:null,hrFall:null,hrLastChange:null,hrLastAdj:null,hrCut:null,hrMissingSince:null,hrMissingWarned:false,hrW:null,warmAdj:0,
  coolT0:null,hrT:null,hrFast:null,hrProj:null,hrShadow:null,hrBaseline30:null,hrAction:0,hrReason:0,hrDelta:0
 });
 const S={kind:null,state:'idle',erg:true,iv:[],blocks:{},steps:[],total:0,maxp:100,name:'',

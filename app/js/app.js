@@ -114,7 +114,7 @@ function init(){
  on('bErg',()=>{setErgBtn(!S.erg);render()});
  holdButton($('up'),()=>setScale(1));holdButton($('dn'),()=>setScale(-1));
  holdButton($('fUp'),()=>fx(5));holdButton($('fDn'),()=>fx(-5));
- on('wt',e=>{if(e.target.classList.contains('offchip')){S.off=0;render();notify('ERG-justering nullstilt')}});
+ on('wt',e=>{if(e.target.classList.contains('offchip')){S.off=0;S.pmOffsets=[];render();notify('ERG-justering nullstilt')}});
  on('bCool',()=>{if(S.hrPhase!=='reg')return;S.hrPhase='cool';S.coolT0=S.realEl;newLap(S.freeLap);ui();render()});
  on('bSteps',()=>{$('steps').hidden=!$('steps').hidden;S.stepKey=null;render()});
  on('stClose',()=>{$('steps').hidden=true});

@@ -2,6 +2,23 @@
 const stepAt=t=>S.iv.findIndex(x=>t>=x.s&&t<x.s+x.d);
 const pctAt=(o,t)=>o.p0!=null?o.p0+(o.p1-o.p0)*clamp(t-o.s,0,o.d)/o.d:o.p;
 const stepWatt=pct=>Math.round(S.ftp*pct/100*S.scale/100);
+const ergWatt=(o,t)=>S.ftp*pctAt(o,t)/100*S.scale/100;
+const flatStep=o=>!!o&&!o.free&&o.p0===o.p1;
+const pmEntry=w=>S.pmOffsets.find(v=>Math.abs(v.target-w)<=PM_CACHE_TOLERANCE_W);
+const storedOffset=o=>flatStep(o)?pmEntry(ergWatt(o,o.s))?.offset??0:0;
+function setOffset(w,offset){
+ const entry=pmEntry(w);
+ if(entry)entry.offset=offset;
+ else S.pmOffsets.push({target:w,offset});
+}
+/* Steget treneren skal begynne på nå, hvis det kommer innen forspranget. Programmet og rundene
+   følger fortsatt klokka. Det gis ikke forsprang inn i eller forbi fri giring, eller etter slutt. */
+function leadStep(o){
+ if(S.kind!=='workout'||S.post||!o||o.free)return null;
+ const at=S.clockMs/1000+ERG_LEAD_S,i=S.iv.indexOf(o),j=stepAt(at);
+ if(j<=i||S.iv.slice(i+1,j+1).some(x=>x.free))return null;
+ return{o:S.iv[j],at};
+}
 const liveCad=()=>fresh('power','cad')??fresh('trainer','cad');
 const liveWatt=()=>fresh('power','w')??fresh('trainer','w');
 const pedaling=()=>liveCad()>0||liveWatt()>=PEDAL_START_W;
@@ -143,11 +160,10 @@ function runStep(){
  S.i=i;
  const blockId=o?o.b:null;
  if(S.lastBlock!==blockId&&!S.post){
-  S.off=o&&!o.free&&o.p0===o.p1
-   ?(S.pmOffsets.find(v=>Math.abs(v.target-S.ftp*o.p0/100*S.scale/100)<=PM_CACHE_TOLERANCE_W)?.offset??0):0;
+  S.off=storedOffset(o);
   S.pb=[];S.lastBlock=blockId;S.settleUntil=t+PM_BLOCK_SETTLE_S;
  }
- S.tgt=S.kind==='hr'?S.hrT:o&&!o.free?S.ftp*pctAt(o,t)/100*S.scale/100:(S.erg?S.fixW:null);
+ S.tgt=S.kind==='hr'?S.hrT:o&&!o.free?ergWatt(o,t):(S.erg?S.fixW:null);
  if(S.tgt!=null&&S.prev!=null&&Math.abs(S.tgt-S.prev)>5)S.pb=[];
  if(S.tgt!=null&&S.prev!=null&&Math.abs(S.tgt-S.prev)>S.ftp*PM_JUMP_PCT/100)S.settleUntil=t+PM_SETTLE_S;
  S.prev=S.tgt;
@@ -157,13 +173,17 @@ function runStep(){
  if(newSec)S.lastT=t;
  const source=pp!=null?'power':w!=null?'trainer':null;
  if(source!==S.wSource){S.wb=[];S.wSource=source}
+ if(pp==null)S.pmGapAt=t;
  S.wb=[...S.wb,w].slice(-25);
  const hr=hold('h',fresh('hr','hr')),cad=hold('c',liveCad());
 
  const block=o?o.b:S.freeLap;
  if(!S.lap)lapStart(S.freeLap);
  if(o&&S.lap.b!==block)newLap(block);
- if(newSec)record(t,i,o,{w,hr,cad,pp});
+ if(newSec){
+  record(t,i,o,{w,hr,cad,pp});
+  if(S.kind==='workout'&&!S.post&&i>0&&t===o.s&&S.iv[i-1].b!==o.b)learnFromRep(S.iv[i-1]);
+ }
 
  if(S.kind==='hr')hrTick(newSec,hr);
  const x=newSec?S.log.at(-1):null;
@@ -173,12 +193,17 @@ function runStep(){
 
  /* Myk start: fra 50 % til fullt wattmål etter pause. */
  const soft=S.rampAt==null?1:clamp(.5+.5*(S.clockMs-S.rampAt)/SOFT_START_MS,.5,1);
+ let set=null;
  if(S.erg&&S.tgt!=null){
-  correctPower(t,o,newSec,hr);
-  setErg((S.tgt+S.off)*soft);
+  const lead=leadStep(o),next=lead&&lead.o.b!==o.b?lead.o:null;
+  const cmd=lead?ergWatt(lead.o,lead.at):S.tgt;
+  /* Når neste mål er sendt, viser måleren overgangen. Da korrigeres det ikke. */
+  if(!(next&&Math.abs(cmd-S.tgt)>PM_DEADBAND_W))correctPower(t,o,newSec,hr);
+  set=(cmd+(next?storedOffset(next):S.off))*soft;
+  setErg(set);
   S.mode='erg';
  }else if(S.mode!=='free'){S.mode='free';S.lastErg=null;setGrade(S.grade)}
- if(x){x.tgt=S.tgt;x.set=S.erg&&S.tgt!=null?(S.tgt+S.off)*soft:null}
+ if(x){x.tgt=S.tgt;x.set=set}
  if(newSec&&t%SAVE_EVERY_S===0)save();
 }
 function record(t,i,o,{w,hr,cad,pp}){
@@ -208,11 +233,7 @@ function correctPower(t,o,newSec,hr){
   const a=avg(S.pb),e=S.tgt-a,mx=PM_MAX_PCT/100*S.tgt;
   if(a>20&&Math.abs(e)>PM_DEADBAND_W){
    S.off=clamp(S.off+clamp(e*.5,-PM_STEP_W,PM_STEP_W),-mx,mx);
-   if(o&&!o.free&&o.p0===o.p1){
-    const entry=S.pmOffsets.find(v=>Math.abs(v.target-S.tgt)<=PM_CACHE_TOLERANCE_W);
-    if(entry)entry.offset=S.off;
-    else S.pmOffsets.push({target:S.tgt,offset:S.off});
-   }
+   if(flatStep(o))setOffset(S.tgt,S.off);
   }
  }
  if(S.kind==='hr'&&S.hrPhase==='reg'){
@@ -221,6 +242,23 @@ function correctPower(t,o,newSec,hr){
   S.hrClip=requested<lo?'low':requested>hi?'high':null;
   S.hrClipW=Math.round(S.tgt+S.off);
  }
+}
+/* Korte drag er for korte til å korrigeres underveis. Snittet av et helt drag flytter i stedet
+   settpunktet litt for neste drag med samme mål. Drag med pause, utfall, lav kadens eller stort
+   avvik teller ikke, så en sliten syklist ikke får mer motstand. */
+function learnFromRep(o){
+ const b=S.blocks[o.b],len=b.e-b.s,target=ergWatt(o,o.s);
+ if(!flatStep(o)||len<REP_MIN_S||len>=PM_MIN_STEP_S||o.p0<REP_MIN_PCT)return;
+ if(S.pmGapAt!=null&&S.pmGapAt>=b.s)return;
+ if(S.rampAt!=null&&(S.rampAt+SOFT_START_MS)/1000>b.s)return;
+ /* Samme vindu som rundesnittet. */
+ const pts=S.log.filter(x=>x.e>=b.s&&x.e<b.e);
+ if(pts.length<len-1||!pts.every(x=>x.w>0&&(x.cad==null||x.cad>=REP_MIN_CAD)))return;
+ if(pts.some(x=>x.set==null||Math.abs(x.tgt-target)>.5))return;
+ const err=target-avg(pts.map(x=>x.w));
+ if(Math.abs(err)<=REP_DEADBAND_W||Math.abs(err)>target*REP_REJECT_PCT/100)return;
+ const mx=target*REP_MAX_PCT/100;
+ setOffset(target,clamp((pmEntry(target)?.offset??0)+clamp(err*REP_GAIN,-REP_STEP_W,REP_STEP_W),-mx,mx));
 }
 function hold(k,v){if(v!=null)S.hd[k]={v,t:Date.now()};return v??null}
 function paintTick(){
@@ -248,7 +286,7 @@ async function start(){
    S.rampAt=S.clockMs;S.pb=[];S.settleUntil=S.el+SOFT_START_MS/1000+PM_SETTLE_S;
   }
   wakeAudio();
-  if(S.kind==='hr'){S.hrb=[];S.hrStamp=null;S.hrProj=null;S.hrFast=null;S.hrShadowQueue=[];S.hrShadowSampleAt=null}
+  if(S.kind==='hr'){S.hrb=[];S.hrStamp=null;S.hrFall=null;S.hrProj=null;S.hrFast=null;S.hrShadowQueue=[];S.hrShadowSampleAt=null}
   S.state='running';S.clockLast=performance.now();S.clockWall=Date.now();
   S.wb=[];S.wSource=null;S.autoPaused=false;S.idleSince=null;notifyClear('auto');notifyClear('timeout');
   if(!S.lap)lapStart(S.freeLap);

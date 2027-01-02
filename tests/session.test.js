@@ -137,3 +137,66 @@ test('puls-ERG kan rampe opp i oppvarmingen', () => {
   context.hrTick(true, 110)
   assert.strictEqual(run('S.tgt'), 150)
 })
+
+/* Kjører øktklokka sekund for sekund og samler settpunktene som sendes til treneren. */
+function runIntervals(env, iv, watt) {
+  const { context, run } = env
+  const sent = []
+  context.setErg = w => sent.push([run('S.clockMs') / 1000, w])
+  context.__iv = iv.map(([b, d, w]) => ({ d, p: w / 3, p0: w / 3, p1: w / 3, b }))
+  run('S.ftp=300;S.kind="workout";S.state="running";D.power.ok=true;setWorkout(__iv,"x")')
+  const end = iv.reduce((sum, x) => sum + x[1], 0)
+  for (let half = 0; half < end * 2; half++) {
+    const el = half / 2
+    run(`S.clockMs=${el * 1000};S.el=${Math.floor(el)};S.realEl=${el}`)
+    /* Treneren ligger 2,5 sekunder etter kommandoen. */
+    const reached = sent.findLast(([time]) => time <= el - 2.5)?.[1] ?? iv[0][2]
+    run(`D.power.w=${watt(reached)};D.power.cad=90;D.power.fieldTimes={w:Date.now(),cad:Date.now()}`)
+    context.runStep()
+  }
+  return sent
+}
+const reps = n => [[1, 60, 150], ...Array.from({ length: n }, (_, i) => [[2 + i * 2, 30, 360], [3 + i * 2, 15, 150]]).flat()]
+const at = (sent, t) => sent.find(([time]) => time === t)[1]
+
+test('treningsøkt sender neste wattmål 2,5 sekunder før stegbyttet', () => {
+  const env = loadApp()
+  const sent = runIntervals(env, reps(1), w => w)
+  assert.strictEqual(at(sent, 57), 150)
+  assert.strictEqual(at(sent, 57.5), 360)
+  assert.strictEqual(at(sent, 87), 360)
+  assert.strictEqual(at(sent, 87.5), 150)
+})
+
+test('korte drag justeres mellom dragene når pedalene viser for lite', () => {
+  const env = loadApp()
+  const sent = runIntervals(env, reps(6), w => w > 300 ? w - 12 : w)
+  assert.strictEqual(at(sent, 70), 360)
+  assert.strictEqual(at(sent, 60 + 5 * 45 + 10), 370) // +4, +4, +2, så innenfor 2 W
+})
+
+test('korte drag justeres ikke når syklisten ikke klarer dem', () => {
+  const env = loadApp()
+  const sent = runIntervals(env, reps(6), w => w > 300 ? 250 : w)
+  assert.strictEqual(at(sent, 60 + 5 * 45 + 10), 360)
+})
+
+test('puls-ERG øker ikke watten etter et brått pulsfall', () => {
+  const { context, run } = loadApp()
+  context.notify = () => {}
+  run('S.kind="hr";S.ftp=310;Object.assign(HC,{cap:132,band:5,lo:56,hi:72,warm:0,wp:64});D.hr.ok=true')
+  let second = 0
+  const feed = (count, hr) => {
+    for (let i = 0; i < count; i++, second++) {
+      run(`S.realEl=${second};D.hr.hr=${hr};D.hr.fieldTimes={hr:Date.now()-1000+${second}}`)
+      context.hrTick(true, hr)
+    }
+    return run('S.hrW')
+  }
+  const before = feed(60, 129)
+  for (const hr of [122, 116, 111, 107, 101, 95, 89]) feed(1, hr)
+  assert.ok(feed(90, 84) <= before + 2, 'høyst siste justering før fallet ble oppdaget')
+  assert.strictEqual(run('S.hrReason'), 11)
+  feed(30, 129)
+  assert.strictEqual(run('S.hrFall'), null)
+})

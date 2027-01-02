@@ -14,6 +14,8 @@ Appen er laget for personlig bruk. Treningsdata lagres lokalt, og du kan eksport
 - Visning av økter fra Intervals.icu kalenderen.
 - Puls-ERG som justerer wattmålet mot et valgt pulsbånd og viser regulatorens begrunnelse.
 - Vanlig ERG-styring på kompatibel smarttrainer.
+- I treningsøkter sendes neste wattmål 2,5 sekunder før stegbyttet, fordi treneren bruker 2–3 sekunder på å komme dit. Motstanden endres derfor mot slutten av nedtellingen. Programmet og rundene følger klokka som før.
+- Arbeidsdrag på 15–59 sekunder (fra 76 % av FTP) finjusteres mellom dragene: viser pedalene at et helt drag bommet på målet, flyttes settpunktet litt neste gang, høyst 5 %. Lengre steg korrigeres underveis.
 - Visning av watt, puls, kadens, fart, kjernetemperatur og hudtemperatur.
 - Graf for watt og puls, med visning av treningssteg.
 - Manuelle runder, rundestatistikk og hurtigtaster.
@@ -28,7 +30,7 @@ Appen er laget for personlig bruk. Treningsdata lagres lokalt, og du kan eksport
 Velg pulstak og båndbredde i innstillingene. Med tak på 125 bpm og bredde på 5 bpm blir målbåndet 120–125 bpm. I Auto-modus sikter regulatoren mot midten av båndet. Du kan også velge Varsel eller Av og styre wattmålet manuelt.
 
 - Oppvarming og nedkjøring kan konfigureres separat. Oppvarmingen kan ha fast watt eller en jevn ramp, for eksempel fra 50 til 60 % av FTP. ±5 W forskyver hele rampen, og reguleringen starter på sluttverdien (innenfor wattområdet).
-- Vanlige wattjusteringer skjer tidligst hvert 10. sekund. Vernet kan redusere watt etter 5 sekunder når gjennomsnittet av fersk puls ligger minst 1 bpm over taket, etter minst to påfølgende målinger over taket. Fordi pulsen svarer tregt, er samlet kutt i én episode begrenset til omtrent 3 W per slag over midten av båndet; stiger pulsen videre, økes rommet. Grensen nullstilles når pulsen er tilbake i båndet, eller etter 90 sekunder hvis den fortsatt er høy. Enkeltmålinger mer enn 20 bpm fra medianen av de siste fem godkjente målingene filtreres bort.
+- Vanlige wattjusteringer skjer tidligst hvert 10. sekund. Vernet kan redusere watt etter 5 sekunder når gjennomsnittet av fersk puls ligger minst 1 bpm over taket, etter minst to påfølgende målinger over taket. Fordi pulsen svarer tregt, er samlet kutt i én episode begrenset til omtrent 3 W per slag over midten av båndet; stiger pulsen videre, økes rommet. Grensen nullstilles når pulsen er tilbake i båndet, eller etter 90 sekunder hvis den fortsatt er høy. Enkeltmålinger mer enn 20 bpm fra medianen av de siste fem godkjente målingene filtreres bort. Faller pulsen 15 slag eller mer på 8 sekunder, er det som regel beltet som har mistet kontakten. Da økes ikke watten før pulsen er tilbake, eller det har gått 3 minutter. Kutt gjøres som vanlig.
 - En kort trendprognose kan bremse økning eller støtte et lite kutt når målt puls støtter det. Wattgrensene i prosent av FTP begrenser det endelige ERG-settpunktet i reguleringsfasen.
 - Pulsdata beholdes i en tidsstemplet buffer på 60 sekunder. Utdatert puls stopper nye justeringer, og varselet kommer etter 10 sekunder uten puls.
 - I reguleringsfasen vises wattverdien som ble klippet mot valgt øvre eller nedre wattgrense.
@@ -71,7 +73,7 @@ Når du velger «Avslutt og lagre», skrives FIT-filen til `~/Documents/Innesykk
 
 FIT og CSV inneholder også Puls-ERG-felter når de er tilgjengelige. Disse omfatter pulsbånd, wattgrenser, mål, settpunkt, prognoser, handling og begrunnelse. I CSV heter feltene blant annet `hr_band_low`, `hr_band_target`, `hr_prediction`, `hr_adjustment`, `hr_reason`, `hr_shadow_30s` og `hr_baseline_30s`.
 
-`hr_adjustment` er endringen i regulatorens wattmål. `hr_reason` bruker kodene 0 for hold, 1 for under målområdet, 2 for høy målt puls, 3 for vern, 4 for bekreftet trend, 5 og 6 for wattgrensene, 7 for utdatert puls, 8 for innsamling av målinger, 9 for manuell eller fast styring og 10 for hold mens appen venter på at pulsen svarer på et kutt.
+`hr_adjustment` er endringen i regulatorens wattmål. `hr_reason` bruker kodene 0 for hold, 1 for under målområdet, 2 for høy målt puls, 3 for vern, 4 for bekreftet trend, 5 og 6 for wattgrensene, 7 for utdatert puls, 8 for innsamling av målinger, 9 for manuell eller fast styring 10 for hold mens appen venter på at pulsen svarer på et kutt og 11 for hold etter et brått pulsfall.
 
 FIT-eksporten kan merkes med Garmin Edge 840 som enhetsmodell. Dette er metadata i filen. Det garanterer ikke at Garmin Connect beregner Training Effect, belastning eller andre Garmin-spesifikke målinger.
 
